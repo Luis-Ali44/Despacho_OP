@@ -63,7 +63,7 @@ export default function ClientsPage() {
                 ) : clientes.length > 0 ? (
                     clientes.map((cliente, idx) => {
                         const clienteNombre = `${cliente.nombre || "Desconocido"} ${cliente.apellido_paterno || ""}`.trim();
-                        const regimen = cliente.regimenes_fiscales?.nombre || "Sin régimen";
+                        const regimen = cliente.regimen_fiscal?.nombre || "Sin régimen";
                         
                         return (
                             <Link 
@@ -75,9 +75,9 @@ export default function ClientsPage() {
                                     <div className="w-11 h-11 bg-navy-50 text-navy-600 rounded-xl flex items-center justify-center shrink-0 group-hover:bg-navy-600 group-hover:text-white transition-colors">
                                         <LuUsers className="w-5 h-5" />
                                     </div>
-                                    <Badge 
-                                        text={cliente.estatus_usuarios?.nombre === "activo" ? "ACTIVO" : "INACTIVO"} 
-                                        variant={cliente.estatus_usuarios?.nombre === "activo" ? "success" : "ghost"} 
+                                    <Badge
+                                        text={cliente.estatus_usuario?.nombre === "activo" ? "ACTIVO" : "INACTIVO"}
+                                        variant={cliente.estatus_usuario?.nombre === "activo" ? "success" : "ghost"}
                                     />
                                 </div>
                                 <div className="flex flex-col gap-1">

@@ -1,4 +1,4 @@
-import { ActualizarEstatusDTO, SubirEntregableDTO } from '../schemas/actividad.schema';
+﻿import { ActualizarEstatusDTO, SubirEntregableDTO } from '../schemas/actividad.schema';
 import { ActividadesRepository } from '../repositories/actividades.repository';
 import { getAuthUser } from '../db/get-user';
 
@@ -26,7 +26,7 @@ export class ActividadesService {
 
         // extraemos los campos del form
         const archivo = formData.get('archivo') as File;
-        const categoriId = formData.get('categoria_documento_id') as string | null;
+        const tipoDocumentoId = formData.get('tipo_documento_id') as string | null;
 
         if (!archivo) throw new Error('El archivo es requerido');
 
@@ -50,27 +50,13 @@ export class ActividadesService {
         // 3. insertamos el registro en la tabla documentos
         const docRes = await ActividadesRepository.insertarDocumento({
             actividad_id: actividadId,
-            organizacion_id: actividad.organizacion_id,
+            despacho_id: actividad.despacho_id,
             cliente_id: user.id,
             subido_por_id: user.id,
             nombre_archivo: archivo.name,
             ruta_archivo: rutaGuardada,
-            categoria_documento_id: categoriId ?? undefined,
+            tipo_documento_id: tipoDocumentoId ?? undefined,
         });
-
-        // Notificar al contador asignado
-        const { UserRepository } = await import('@/core/repositories/usuarios.repository');
-        const perfilCliente = await UserRepository.getPerfil(user.id);
-        if (perfilCliente?.contador_id) {
-            const { NotificacionesRepository } = await import('../repositories/notificaciones.repository');
-            NotificacionesRepository.crearNotificacion({
-                usuario_id: perfilCliente.contador_id,
-                titulo: 'Nuevo Insumo de Cliente',
-                mensaje: `El cliente ${perfilCliente.nombre || ''} subió "${archivo.name}" en una actividad.`,
-                tipo: 'archivo',
-                url_destino: `/contador/dashboard/clients/details?cliente_id=${user.id}`,
-            }).catch(console.error);
-        }
 
         return docRes;
     }
@@ -86,7 +72,7 @@ export class ActividadesService {
         const archivos = formData.getAll('archivo') as File[];
         if (!archivos || archivos.length === 0) throw new Error('Se requiere al menos un archivo entregable');
 
-        // 1. obtenemos datos de la actividad para llenar cliente_id y organizacion_id
+        // 1. obtenemos datos de la actividad para llenar cliente_id y despacho_id
         const actividad = await ActividadesRepository.get_actividad_data(actividadId);
 
         const documentosInsertados = [];
@@ -108,7 +94,7 @@ export class ActividadesService {
             // 3. insertamos el documento entregable
             const entregableDoc = await ActividadesRepository.insertarDocumento({
                 actividad_id: actividadId,
-                organizacion_id: actividad.organizacion_id,
+                despacho_id: actividad.despacho_id,
                 cliente_id: actividad.cliente_id,
                 subido_por_id: user.id,
                 nombre_archivo: archivo.name,
@@ -119,22 +105,6 @@ export class ActividadesService {
 
         // 4. marcamos la actividad como completada (una sola vez)
         await ActividadesRepository.actualizarEstatus(actividadId, 'completada');
-
-        // 5. Notificar al cliente que su actividad fue completada y tiene nuevos entregables
-        if (actividad.cliente_id) {
-            const { NotificacionesRepository } = await import('../repositories/notificaciones.repository');
-            const mensajeExt = archivos.length > 1 
-                ? `Se completó la actividad y se subieron ${archivos.length} entregables.`
-                : `Se completó la actividad y se subió el entregable "${archivos[0].name}".`;
-
-            NotificacionesRepository.crearNotificacion({
-                usuario_id: actividad.cliente_id,
-                titulo: 'Entregable Final Disponible',
-                mensaje: mensajeExt,
-                tipo: 'actividad',
-                url_destino: '/cliente/dashboard/results',
-            }).catch(console.error);
-        }
 
         return documentosInsertados;
     }

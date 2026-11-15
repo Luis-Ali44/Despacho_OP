@@ -1,4 +1,4 @@
-import { createClient } from "../db/server";
+﻿import { createClient } from "../db/server";
 import { CreateAdminType, CreateUserType } from "@/core/schemas/users.schema"
 
 export class UserRepository {
@@ -9,7 +9,7 @@ export class UserRepository {
 
         if (!resolvedRoleId) {
             const { data, error } = await supabase
-                .from('usuarios')
+                .from('usuario')
                 .select('rol_id')
                 .eq('id', userId)
                 .single();
@@ -21,7 +21,7 @@ export class UserRepository {
         if (!resolvedRoleId) throw new Error('El usuario no tiene un rol asignado');
 
         const { data, error } = await supabase
-            .from('roles')
+            .from('rol')
             .select('nombre')
             .eq('id', resolvedRoleId)
             .single();
@@ -40,12 +40,11 @@ export class UserRepository {
                     nombre: userData.nombre,
                     apellido_paterno: userData.apellido_paterno,
                     apellido_materno: userData.apellido_materno ?? null,
-                    organizacion_id: org_id,
+                    despacho_id: org_id,
                     rfc: userData.rfc,
                     regimen_fiscal_id: userData.regimen_fiscal_id ?? null,
                     rol_id: userData.rol_id,
                     contador_id: userData.contador_id ?? null,
-                    especialidad_contador: userData.especialidad_contador ?? null,
                 }
             }
         });
@@ -54,42 +53,21 @@ export class UserRepository {
         if (error?.message?.includes('password')) throw new Error('La contraseña no cumple los requisitos de seguridad');
         if (error) throw new Error(`Error al crear usuario: ${error.message}`);
 
-        if (userData.contador_id && data.user) {
-            const nombreCliente = `${userData.nombre} ${userData.apellido_paterno}`.trim();
-            const { NotificacionesRepository } = await import('./notificaciones.repository');
-            await NotificacionesRepository.crearNotificaciones([
-                {
-                    usuario_id: userData.contador_id,
-                    titulo: 'Nuevo cliente asignado',
-                    mensaje: `Se te asignó el cliente ${nombreCliente}.`,
-                    tipo: 'asignacion',
-                    url_destino: `/contador/dashboard/clients/details?cliente_id=${data.user.id}`,
-                },
-                {
-                    usuario_id: data.user.id,
-                    titulo: 'Contador asignado',
-                    mensaje: 'El despacho asignó un contador a tu cuenta.',
-                    tipo: 'asignacion',
-                    url_destino: '/cliente/dashboard/settings',
-                },
-            ]);
-        }
-
         return data;
     }
 
     public static async get_org_id_repository(userid: string): Promise<string> {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
-            .select('organizacion_id')
+            .from('usuario')
+            .select('despacho_id')
             .eq('id', userid)
             .single();
 
         if (error?.code === 'PGRST116') throw new Error('Perfil de usuario no encontrado');
         if (error) throw new Error(`Error al obtener organización: ${error.message}`);
-        if (!data?.organizacion_id) throw new Error('El usuario no tiene una organización asignada');
-        return data.organizacion_id;
+        if (!data?.despacho_id) throw new Error('El usuario no tiene una organización asignada');
+        return data.despacho_id;
     }
 
     public static async crear_admin(adminData: CreateAdminType) {
@@ -114,12 +92,12 @@ export class UserRepository {
     }
 
     // listar todos los usuarios de una organizacion
-    public static async findAll(organizacionId: string) {
+    public static async findAll(despachoid: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuarios(nombre), roles(nombre), regimenes_fiscales(nombre)')
-            .eq('organizacion_id', organizacionId)
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuario(nombre), rol(nombre), regimen_fiscal(nombre)')
+            .eq('despacho_id', despachoid)
             .order('fecha_creacion', { ascending: false });
 
         if (error) throw new Error(error.message);
@@ -130,8 +108,8 @@ export class UserRepository {
     public static async findById(userId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuarios(nombre)')
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuario(nombre)')
             .eq('id', userId)
             .single();
 
@@ -144,7 +122,7 @@ export class UserRepository {
     public static async findContadores(organizacionId: string) {
         const supabase = await createClient();
         const { data: rolData, error: rolError } = await supabase
-            .from('roles')
+            .from('rol')
             .select('id')
             .eq('nombre', 'contador')
             .single();
@@ -152,9 +130,9 @@ export class UserRepository {
         if (rolError || !rolData) throw new Error('Rol contador no encontrado');
 
         const { data, error } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuarios(nombre)')
-            .eq('organizacion_id', organizacionId)
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, rol_id, contador_id, estatus_id, fecha_creacion, estatus_usuario(nombre)')
+            .eq('despacho_id', organizacionId)
             .eq('rol_id', rolData.id)
             .order('fecha_creacion', { ascending: false });
 
@@ -167,7 +145,7 @@ export class UserRepository {
         const supabase = await createClient();
 
         const { data: estatusData, error: estatusError } = await supabase
-            .from('estatus_usuarios')
+            .from('estatus_usuario')
             .select('id')
             .eq('nombre', 'inactivo')
             .single();
@@ -175,7 +153,7 @@ export class UserRepository {
         if (estatusError || !estatusData) throw new Error('Estatus inactivo no encontrado');
 
         const { data, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .update({ estatus_id: estatusData.id })
             .eq('id', userId)
             .select()
@@ -191,17 +169,17 @@ export class UserRepository {
         const supabase = await createClient();
 
         const { data: cliente, error: clienteError } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, organizacion_id, contador_id')
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, despacho_id, contador_id')
             .eq('id', clienteId)
             .single();
 
         if (clienteError?.code === 'PGRST116') throw new Error('Cliente no encontrado');
         if (clienteError) throw new Error(clienteError.message);
-        if (!cliente.organizacion_id) throw new Error('El cliente no tiene una organización asignada');
+        if (!cliente.despacho_id) throw new Error('El cliente no tiene una organización asignada');
 
         const { data: rolContador, error: rolError } = await supabase
-            .from('roles')
+            .from('rol')
             .select('id')
             .eq('nombre', 'contador')
             .single();
@@ -209,10 +187,10 @@ export class UserRepository {
         if (rolError || !rolContador) throw new Error('Rol contador no encontrado');
 
         const { data: contador, error: contadorError } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, organizacion_id')
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, despacho_id')
             .eq('id', contadorId)
-            .eq('organizacion_id', cliente.organizacion_id)
+            .eq('despacho_id', cliente.despacho_id)
             .eq('rol_id', rolContador.id)
             .single();
 
@@ -222,37 +200,15 @@ export class UserRepository {
         if (contadorError) throw new Error(contadorError.message);
 
         const { data, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .update({ contador_id: contadorId })
             .eq('id', clienteId)
-            .eq('organizacion_id', cliente.organizacion_id)
+            .eq('despacho_id', cliente.despacho_id)
             .select()
             .single();
 
         if (error?.code === 'PGRST116') throw new Error('Cliente no encontrado');
         if (error) throw new Error(error.message);
-
-        if (cliente.contador_id === contadorId) return data;
-
-        const { NotificacionesRepository } = await import('./notificaciones.repository');
-        const clienteNombre = `${cliente.nombre || 'Cliente'} ${cliente.apellido_paterno || ''}`.trim();
-        const contadorNombre = `${contador.nombre || 'tu contador'} ${contador.apellido_paterno || ''}`.trim();
-        await NotificacionesRepository.crearNotificaciones([
-            {
-                usuario_id: contadorId,
-                titulo: 'Nuevo cliente asignado',
-                mensaje: `Se te asignó el cliente ${clienteNombre}.`,
-                tipo: 'asignacion',
-                url_destino: `/contador/dashboard/clients/details?cliente_id=${clienteId}`,
-            },
-            {
-                usuario_id: clienteId,
-                titulo: 'Contador asignado',
-                mensaje: `El despacho asignó a ${contadorNombre} como tu contador responsable.`,
-                tipo: 'asignacion',
-                url_destino: '/cliente/dashboard/settings',
-            },
-        ]);
 
         return data;
     }
@@ -261,14 +217,14 @@ export class UserRepository {
     public static async getPerfil(userId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .select(`
                 id, nombre, apellido_paterno, apellido_materno,
-                email, rfc, contador_id, especialidad_contador, fecha_creacion,
-                roles(nombre),
-                estatus_usuarios(nombre),
-                organizaciones(nombre),
-                regimenes_fiscales(nombre)
+                email, rfc, contador_id, fecha_creacion,
+                rol(nombre),
+                estatus_usuario(nombre),
+                despacho(nombre),
+                regimen_fiscal(nombre)
             `)
             .eq('id', userId)
             .single();
@@ -282,7 +238,7 @@ export class UserRepository {
     public static async updatePerfil(userId: string, datos: { nombre?: string, apellido_paterno?: string, apellido_materno?: string }) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .update({
                 nombre: datos.nombre,
                 apellido_paterno: datos.apellido_paterno,
@@ -302,7 +258,7 @@ export class UserRepository {
         const supabase = await createClient();
 
         const { data: estatusData, error: estatusError } = await supabase
-            .from('estatus_usuarios')
+            .from('estatus_usuario')
             .select('id')
             .eq('nombre', 'activo')
             .single();
@@ -310,7 +266,7 @@ export class UserRepository {
         if (estatusError || !estatusData) throw new Error('Estatus activo no encontrado');
 
         const { data, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .update({ estatus_id: estatusData.id })
             .eq('id', userId)
             .select()
@@ -325,8 +281,8 @@ export class UserRepository {
     public static async findMisClientes(contadorId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, estatus_id, fecha_creacion, regimenes_fiscales(nombre), estatus_usuarios(nombre)')
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, apellido_materno, email, rfc, estatus_id, fecha_creacion, regimen_fiscal(nombre), estatus_usuario(nombre)')
             .eq('contador_id', contadorId)
             .order('fecha_creacion', { ascending: false });
 
@@ -338,7 +294,7 @@ export class UserRepository {
     public static async countClientesDeContador(contadorId: string) {
         const supabase = await createClient();
         const { count, error } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .select('id', { count: 'exact', head: true })
             .eq('contador_id', contadorId);
             

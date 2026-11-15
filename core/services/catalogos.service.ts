@@ -2,10 +2,10 @@ import { createClient } from '@/core/db/server';
 
 // tablas permitidas para el crud de catalogos — cualquier otro valor es rechazado
 const TABLAS_PERMITIDAS = [
-    'regimenes_fiscales',
+    'regimen_fiscal',
     'especialidad_contador',
-    'catalogo_actividades',
-    'categoria_documentos',
+    'servicio',
+    'tipo_documento',
 ] as const;
 
 type TablaPermitida = typeof TABLAS_PERMITIDAS[number];
@@ -37,6 +37,32 @@ export class CatalogosService {
 
         if (error) throw new Error(error.message);
         return data;
+    }
+
+    static async getServiciosParaCotizar() {
+        const supabase = await createClient();
+        const { data, error } = await supabase
+            .from('servicio_categoria')
+            .select('id, servicio!inner(nombre, activo), categoria_servicio(nombre)')
+            .eq('servicio.activo', true);
+
+        if (error) throw new Error(error.message);
+
+        return (data ?? [])
+            .flatMap((item) => {
+                const servicio = Array.isArray(item.servicio) ? item.servicio[0] : item.servicio;
+                const categoria = Array.isArray(item.categoria_servicio)
+                    ? item.categoria_servicio[0]
+                    : item.categoria_servicio;
+
+                if (!servicio?.nombre) return [];
+                return [{
+                    id: item.id,
+                    nombre: servicio.nombre,
+                    categoria: categoria?.nombre ?? null,
+                }];
+            })
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     }
 
     // inserta un nuevo registro activo en el catalogo indicado

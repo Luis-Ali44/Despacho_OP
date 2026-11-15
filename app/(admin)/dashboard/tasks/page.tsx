@@ -19,12 +19,11 @@ interface CotizacionItem {
     fecha_creacion: string;
     estatus_id: string;
     estatus_cotizacion?: { nombre: string } | null;
-    cotizacion_actividades?: {
-        id: string;
-        titulo_snapshot: string;
-        notas_cliente: string | null;
-    }[];
-    usuarios?: {
+    servicio_categoria?: {
+        servicio?: { nombre: string } | null;
+        categoria_servicio?: { nombre: string } | null;
+    } | null;
+    usuario?: {
         nombre: string;
         apellido_paterno: string;
     } | null;
@@ -202,7 +201,9 @@ export default function Task() {
                     cotizacionesFiltradas.map((cot) => {
                         const estatus = cot.estatus_cotizacion?.nombre || "pendiente";
                         const tienePrecio = cot.precio !== null && cot.precio !== undefined;
-                        const cantidadActividades = cot.cotizacion_actividades?.length || 1;
+                        const cantidadActividades = 1;
+                        const servicioNombre = cot.servicio_categoria?.servicio?.nombre;
+                        const categoriaNombre = cot.servicio_categoria?.categoria_servicio?.nombre;
                         
                         let estatusText = "Por Cotizar";
                         let estatusVariant: "pending" | "navy" | "success" | "danger" | "ghost" = "pending";
@@ -228,7 +229,7 @@ export default function Task() {
                         return (
                             <ExpandableCard
                                 key={cot.id}
-                                cliente={`${cot.usuarios?.nombre || "Cliente"} ${cot.usuarios?.apellido_paterno || ""}`.trim()}
+                                cliente={`${cot.usuario?.nombre || "Cliente"} ${cot.usuario?.apellido_paterno || ""}`.trim()}
                                 estatusText={estatusText}
                                 estatusVariant={estatusVariant}
                                 subtitulo={`${cot.titulo || "Solicitud de cotización"} • ${fechaFormateada}`}
@@ -238,29 +239,15 @@ export default function Task() {
                                     <div>
                                         <h4 className="text-sm font-semibold text-navy-950 mb-1">Descripción de la Solicitud</h4>
                                         <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                                            {cot.descripcion || cot.notas_cliente || "Sin descripción proporcionada."}
+                                            {cot.descripcion || "Sin descripción proporcionada."}
                                         </p>
                                     </div>
-                                    {!!cot.cotizacion_actividades?.length && (
+                                    {servicioNombre && (
                                         <div>
-                                            <h4 className="text-sm font-semibold text-navy-950 mb-1">Servicios incluidos</h4>
-                                            <ul className="space-y-2">
-                                                {cot.cotizacion_actividades.map((actividad) => (
-                                                    <li
-                                                        key={actividad.id}
-                                                        className="rounded-lg bg-slate-50 px-3 py-2"
-                                                    >
-                                                        <p className="text-sm font-medium text-slate-700">
-                                                            {actividad.titulo_snapshot}
-                                                        </p>
-                                                        {actividad.notas_cliente && (
-                                                            <p className="mt-1 text-xs text-slate-500 whitespace-pre-line">
-                                                                {actividad.notas_cliente}
-                                                            </p>
-                                                        )}
-                                                    </li>
-                                                ))}
-                                            </ul>
+                                            <h4 className="text-sm font-semibold text-navy-950 mb-1">Servicio solicitado</h4>
+                                            <p className="text-sm text-slate-700">
+                                                {categoriaNombre ? `${servicioNombre} — ${categoriaNombre}` : servicioNombre}
+                                            </p>
                                         </div>
                                     )}
 

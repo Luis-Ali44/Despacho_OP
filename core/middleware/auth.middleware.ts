@@ -2,6 +2,18 @@ import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function authMiddleware(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    const isProtectedPage =
+        pathname.startsWith('/dashboard') ||
+        pathname.startsWith('/cliente') ||
+        pathname.startsWith('/contador') ||
+        pathname.startsWith('/superadmin');
+    const isAuthRedirectPage = pathname.startsWith('/auth/login') || pathname === '/';
+
+    if (!isProtectedPage && !isAuthRedirectPage) {
+        return NextResponse.next({ request });
+    }
+
     let response = NextResponse.next({
         request,
     })
@@ -34,10 +46,8 @@ export async function authMiddleware(request: NextRequest) {
         data: { user },
     } = await supabase.auth.getUser()
 
-    const { pathname } = request.nextUrl
-
     // Si no hay usuario y trata de entrar a rutas protegidas
-    if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/cliente') || pathname.startsWith('/contador') || pathname.startsWith('/superadmin'))) {
+    if (!user && isProtectedPage) {
         return NextResponse.redirect(new URL('/auth/login', request.url))
     }
 
@@ -46,33 +56,21 @@ export async function authMiddleware(request: NextRequest) {
         let role: string | undefined = undefined;
 
         try {
-            const { data: userData } = await supabase
-                .from('usuarios')
-                .select('rol_id, roles(nombre)')
+            const { data: userData, error: userError } = await supabase
+                .from('usuario')
+                .select('rol(nombre)')
                 .eq('id', user.id)
                 .maybeSingle();
 
-            let roleRaw: string | undefined = undefined;
-            if (userData?.roles) {
-                roleRaw = Array.isArray(userData.roles)
-                    ? (userData.roles as any)[0]?.nombre
-                    : (userData.roles as any)?.nombre;
-            }
+            if (userError) throw userError;
 
-            if (!roleRaw && userData?.rol_id) {
-                const { data: roleData } = await supabase
-                    .from('roles')
-                    .select('nombre')
-                    .eq('id', userData.rol_id)
-                    .maybeSingle();
-                roleRaw = roleData?.nombre;
+            const relation = userData?.rol;
+            const roleData = Array.isArray(relation) ? relation[0] : relation;
+            if (roleData?.nombre) {
+                role = String(roleData.nombre).toLowerCase().trim();
             }
-
-            if (roleRaw) {
-                role = String(roleRaw).toLowerCase().trim();
-            }
-        } catch {
-            // Ignorar errores en la consulta de rol para evitar bloqueos
+        } catch (error) {
+            console.error('[AUTH MIDDLEWARE] Error al obtener el rol del usuario:', error);
         }
 
         // Si intenta entrar al login o a la raiz, lo mandamos a su dashboard correspondiente

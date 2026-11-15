@@ -11,7 +11,7 @@ interface Actividad {
     titulo: string;
     fecha_creacion: string;
     estatus_actividad: { nombre: string } | null;
-    usuarios: { nombre: string; apellido_paterno: string } | null;
+    cliente: { nombre: string; apellido_paterno: string } | null;
     contador: { nombre: string; apellido_paterno: string } | null;
 }
 
@@ -55,7 +55,7 @@ export default function ActivitiesPage() {
             header: "Cliente",
             cell: (item) => (
                 <span className="text-sm text-slate-700">
-                    {item.usuarios ? `${item.usuarios.nombre} ${item.usuarios.apellido_paterno}` : "—"}
+                    {item.cliente ? `${item.cliente.nombre} ${item.cliente.apellido_paterno}` : "—"}
                 </span>
             )
         },

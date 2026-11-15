@@ -11,7 +11,7 @@ export class DocumentosService {
         console.log(">> generarUrlFirmada called with ID:", documentoId);
 
         const { data: documento, error: docError } = await supabase
-            .from('documentos')
+            .from('documento')
             .select('ruta_archivo')
             .eq('id', documentoId)
             .single();

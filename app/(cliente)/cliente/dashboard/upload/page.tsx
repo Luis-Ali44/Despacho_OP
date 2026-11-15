@@ -25,20 +25,20 @@ export default function UploadPage() {
         setIsSubmitting(true);
         try {
             const nombres = selectedTareas
-                .map((id) => tiposTarea.find((tipo) => tipo.id === id)?.nombre)
+                .map((id) => {
+                    const tipo = tiposTarea.find((item) => item.id === id);
+                    return tipo ? (tipo.categoria ? `${tipo.nombre} — ${tipo.categoria}` : tipo.nombre) : undefined;
+                })
                 .filter((nombre): nombre is string => Boolean(nombre));
-            const titulo = selectedTareas.length === 1
-                ? nombres[0] || 'Solicitud de actividad'
-                : `Solicitud de ${selectedTareas.length} actividades`;
+            const servicioId = selectedTareas[0];
+            const titulo = nombres[0] || 'Solicitud de servicio';
             const res = await fetch('/api/cotizaciones', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     titulo,
-                    actividades: selectedTareas.map((tareaId) => ({
-                        catalogo_actividad_id: tareaId,
-                        notas_cliente: notas[tareaId]?.trim() || undefined,
-                    })),
+                    servicio_categoria_id: servicioId,
+                    notas_cliente: notas[servicioId]?.trim() || undefined,
                 }),
             });
             const json = await res.json().catch(() => null);
@@ -64,17 +64,16 @@ export default function UploadPage() {
     const loadData = async (quiet = false) => {
         if (!quiet) setIsLoading(true);
         try {
-            // Fetch tareas
-            const resTareas = await fetch('/api/catalogos/catalogo_actividades?soloActivos=true');
-            const jsonTareas = await resTareas.json();
-            
-            // Fetch categorias de documentos
-            const resCats = await fetch('/api/catalogos/categoria_documentos?soloActivos=true');
-            const jsonCats = await resCats.json();
-
-            // Fetch archivos subidos
-            const resArchivos = await fetch('/api/carpetas/archivos');
-            const jsonArchivos = await resArchivos.json();
+            const [resTareas, resCats, resArchivos] = await Promise.all([
+                fetch('/api/catalogos/servicios'),
+                fetch('/api/catalogos/tipo_documento?soloActivos=true'),
+                fetch('/api/carpetas/archivos'),
+            ]);
+            const [jsonTareas, jsonCats, jsonArchivos] = await Promise.all([
+                resTareas.json(),
+                resCats.json(),
+                resArchivos.json(),
+            ]);
 
             if (jsonTareas.success) setTiposTarea(jsonTareas.data);
             
@@ -85,10 +84,10 @@ export default function UploadPage() {
                 const carpetasAgrupadas = cats.map((cat: any) => ({
                     id: cat.id,
                     nombre: cat.nombre,
-                    archivos: files.filter((f: any) => f.categoria_documentos?.nombre === cat.nombre)
+                    archivos: files.filter((f: any) => f.tipo_documento?.nombre === cat.nombre)
                 }));
                 
-                const generalFiles = files.filter((f: any) => !f.categoria_documentos);
+                const generalFiles = files.filter((f: any) => !f.tipo_documento);
                 if (generalFiles.length > 0 || carpetasAgrupadas.length === 0) {
                     carpetasAgrupadas.push({
                         id: 'general',
@@ -121,7 +120,7 @@ export default function UploadPage() {
             
             // Si la categoría no es 'general', se asocia al ID de categoría correspondiente
             if (categoriaId !== 'general') {
-                formData.append('tipo_archivo_id', categoriaId);
+                formData.append('tipo_documento_id', categoriaId);
             }
 
             const res = await fetch('/api/carpetas/archivos', {
@@ -178,7 +177,7 @@ export default function UploadPage() {
                             ¿Para qué necesitas apoyo este mes?
                         </h2>
                         <p className="text-xs text-slate-500">
-                            Selecciona una o varias actividades. Se enviarán juntas en una sola cotización con un precio total.
+                            Selecciona un servicio para solicitar una cotización.
                         </p>
                     </div>
                 </div>
@@ -203,18 +202,17 @@ export default function UploadPage() {
                                 `}
                             >
                                 <input
-                                    type="checkbox"
+                                    type="radio"
+                                    name="servicio"
                                     checked={selectedTareas.includes(tipo.id)}
                                     onChange={(e) => {
-                                        if (e.target.checked) {
-                                            setSelectedTareas([...selectedTareas, tipo.id]);
-                                        } else {
-                                            setSelectedTareas(selectedTareas.filter(id => id !== tipo.id));
-                                        }
+                                        setSelectedTareas(e.target.checked ? [tipo.id] : []);
                                     }}
                                     className="w-4 h-4 text-navy-600 border-slate-300 rounded focus:ring-navy-600 cursor-pointer"
                                 />
-                                <span className="text-sm font-medium text-slate-700">{tipo.nombre}</span>
+                                <span className="text-sm font-medium text-slate-700">
+                                    {tipo.categoria ? `${tipo.nombre} — ${tipo.categoria}` : tipo.nombre}
+                                </span>
                             </label>
                         ))
                     )}

@@ -120,6 +120,15 @@ export default function BudgetsPage() {
                         const estatusNombre = presupuesto.estatus_cotizacion?.nombre || 'Desconocido';
                         const esPendiente = estatusNombre.toLowerCase() === 'pendiente';
                         const tienePrecio = presupuesto.precio !== null && presupuesto.precio !== undefined;
+                        const servicioCategoria = Array.isArray(presupuesto.servicio_categoria)
+                            ? presupuesto.servicio_categoria[0]
+                            : presupuesto.servicio_categoria;
+                        const servicio = Array.isArray(servicioCategoria?.servicio)
+                            ? servicioCategoria.servicio[0]
+                            : servicioCategoria?.servicio;
+                        const categoria = Array.isArray(servicioCategoria?.categoria_servicio)
+                            ? servicioCategoria.categoria_servicio[0]
+                            : servicioCategoria?.categoria_servicio;
                         
                         return (
                             <ExpandableCard
@@ -135,33 +144,15 @@ export default function BudgetsPage() {
                                         <div>
                                             <h4 className="text-sm font-semibold text-navy-950 mb-1">Detalles</h4>
                                             <p className="text-sm text-slate-600 leading-relaxed">
-                                                {presupuesto.descripcion || presupuesto.notas_cliente || "No hay detalles adicionales."}
+                                                {presupuesto.descripcion || "No hay detalles adicionales."}
                                             </p>
                                         </div>
-                                        {!!presupuesto.cotizacion_actividades?.length && (
+                                        {servicio?.nombre && (
                                             <div>
-                                                <h4 className="text-sm font-semibold text-navy-950 mb-1">Servicios incluidos</h4>
-                                                <ul className="space-y-2">
-                                                    {presupuesto.cotizacion_actividades.map((actividad: {
-                                                        id: string;
-                                                        titulo_snapshot: string;
-                                                        notas_cliente: string | null;
-                                                    }) => (
-                                                        <li
-                                                            key={actividad.id}
-                                                            className="rounded-lg bg-slate-50 px-3 py-2"
-                                                        >
-                                                            <p className="text-sm font-medium text-slate-700">
-                                                                {actividad.titulo_snapshot}
-                                                            </p>
-                                                            {actividad.notas_cliente && (
-                                                                <p className="mt-1 text-xs text-slate-500 whitespace-pre-line">
-                                                                    {actividad.notas_cliente}
-                                                                </p>
-                                                            )}
-                                                        </li>
-                                                    ))}
-                                                </ul>
+                                                <h4 className="text-sm font-semibold text-navy-950 mb-1">Servicio solicitado</h4>
+                                                <p className="text-sm text-slate-700">
+                                                    {categoria?.nombre ? `${servicio.nombre} — ${categoria.nombre}` : servicio.nombre}
+                                                </p>
                                             </div>
                                         )}
                                         {esPendiente && tienePrecio && (

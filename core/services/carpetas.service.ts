@@ -1,6 +1,5 @@
 import { createClient } from '@/core/db/server';
 import { getAuthUser } from '@/core/db/get-user';
-import { SubirArchivoGeneralDTO } from '../schemas/catalogo_carpeta.schema';
 
 export class CarpetasService {
 
@@ -10,7 +9,7 @@ export class CarpetasService {
         const supabase = await createClient();
 
         const archivo = formData.get('archivo') as File;
-        const tipoArchivoId = formData.get('tipo_archivo_id') as string | null;
+        const tipoDocumentoId = formData.get('tipo_documento_id') as string | null;
         const clienteIdParam = formData.get('cliente_id') as string | null;
 
         if (!archivo) throw new Error('El archivo es requerido');
@@ -38,7 +37,7 @@ export class CarpetasService {
 
         let carpeta_id = null;
         const { data: carpetaData } = await supabase
-            .from('carpetas')
+            .from('carpeta')
             .select('id')
             .eq('cliente_id', cliente_id)
             .limit(1)
@@ -48,10 +47,10 @@ export class CarpetasService {
             carpeta_id = carpetaData.id;
         } else {
             const { data: nuevaCarpeta, error: errCarpeta } = await supabase
-                .from('carpetas')
+                .from('carpeta')
                 .insert({
                     cliente_id: cliente_id,
-                    organizacion_id: org_id,
+                    despacho_id: org_id,
                     nombre: 'General'
                 })
                 .select()
@@ -61,12 +60,12 @@ export class CarpetasService {
         }
 
         const { data, error } = await supabase
-            .from('documentos')
+            .from('documento')
             .insert({
                 cliente_id: cliente_id,
-                organizacion_id: org_id,
+                despacho_id: org_id,
                 subido_por_id: user.id,
-                categoria_documento_id: tipoArchivoId ?? null,
+                tipo_documento_id: tipoDocumentoId ?? null,
                 nombre_archivo: archivo.name,
                 ruta_archivo: rutaGuardada,
                 carpeta_id: carpeta_id
@@ -76,35 +75,6 @@ export class CarpetasService {
             .single();
 
         if (error) throw new Error(error.message);
-
-        // Notificación condicional:
-        // Si lo subió el cliente, verificamos si tiene contador asignado
-        if (user.id === cliente_id) {
-            const { UserRepository } = await import('@/core/repositories/usuarios.repository');
-            const { NotificacionesRepository } = await import('@/core/repositories/notificaciones.repository');
-            const perfilCliente = await UserRepository.getPerfil(cliente_id);
-
-            const nombreCliente = `${perfilCliente.nombre || 'Cliente'} ${perfilCliente.apellido_paterno || ''}`.trim();
-
-            if (perfilCliente?.contador_id) {
-                // Notificar al contador asignado
-                NotificacionesRepository.crearNotificacion({
-                    usuario_id: perfilCliente.contador_id,
-                    titulo: 'Nuevo Documento en Carpeta',
-                    mensaje: `${nombreCliente} subió "${archivo.name}" a su carpeta general.`,
-                    tipo: 'archivo',
-                    url_destino: `/contador/dashboard/clients/details?cliente_id=${cliente_id}`,
-                }).catch(console.error);
-            } else {
-                // Notificar a admins si el cliente aún no tiene contador
-                NotificacionesRepository.crearNotificacionParaAdmins({
-                    titulo: 'Nuevo Documento (Sin Contador)',
-                    mensaje: `${nombreCliente} subió "${archivo.name}" a su carpeta general.`,
-                    tipo: 'archivo',
-                    url_destino: '/admin/dashboard/folders',
-                }, org_id).catch(console.error);
-            }
-        }
 
         return data;
     }
@@ -143,18 +113,18 @@ export class CarpetasService {
         
         // Buscamos documentos sin actividad asignada
         const { data, error } = await supabase
-            .from('documentos')
+            .from('documento')
             .select(`
                 id,
                 nombre_archivo,
                 ruta_archivo,
-                fecha_subida,
-                categoria_documento_id,
-                categoria_documentos ( id, nombre )
+                fecha_creacion,
+                tipo_documento_id,
+                tipo_documento ( id, nombre )
             `)
             .eq('cliente_id', targetClienteId)
             .is('actividad_id', null)
-            .order('fecha_subida', { ascending: false });
+            .order('fecha_creacion', { ascending: false });
 
         if (error) throw new Error(error.message);
         return data;

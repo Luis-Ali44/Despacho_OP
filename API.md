@@ -98,10 +98,10 @@ Asigna o reasigna el contador responsable de un cliente.
 ## CATÁLOGOS 🔒
 
 Tipos válidos para `:tipo_catalogo`:
-- `regimenes_fiscales`
+- `regimen_fiscal`
 - `especialidad_contador`
-- `catalogo_actividades`
-- `categoria_documentos`
+- `servicio`
+- `tipo_documento`
 
 ### `GET /catalogos/:tipo_catalogo`
 Lista todos los registros del catálogo. Sin body.
@@ -122,6 +122,9 @@ Activa o desactiva un registro.
 }
 ```
 
+### `GET /catalogos/servicios`
+Lista los servicios activos relacionados con su categoría mediante `servicio_categoria`.
+
 ---
 
 ## COTIZACIONES 🔒
@@ -130,24 +133,15 @@ Activa o desactiva un registro.
 Admin lista las cotizaciones pendientes de su organización. Sin body.
 
 ### `POST /cotizaciones`
-Cliente crea una sola cotización que puede incluir uno o varios servicios. El precio se asigna a la cotización y el cliente acepta o rechaza el conjunto completo.
+Cliente crea una cotización para un servicio-categoría. El precio se asigna después por el administrador.
 ```json
 {
-    "titulo": "Solicitud de 2 actividades",
-    "descripcion": "Contexto general opcional",
-    "actividades": [
-        {
-            "catalogo_actividad_id": "<uuid de catalogo_actividades>",
-            "notas_cliente": "Nota opcional para este servicio"
-        },
-        {
-            "catalogo_actividad_id": "<uuid de otro servicio>",
-            "notas_cliente": "Otra nota opcional"
-        }
-    ]
+    "titulo": "Contabilidad mensual",
+    "descripcion": "Contexto opcional",
+    "servicio_categoria_id": "<uuid de servicio_categoria>",
+    "notas_cliente": "Nota opcional"
 }
 ```
-`actividades` debe contener al menos un servicio y no permite IDs repetidos. El campo legado `actividad_catalogo_id` sigue disponible para solicitudes individuales existentes.
 
 ### `PUT /cotizaciones/:id/precio`
 Admin fija el precio de una cotización.
@@ -158,7 +152,7 @@ Admin fija el precio de una cotización.
 ```
 
 ### `PUT /cotizaciones/:id/respuesta`
-Cliente acepta o rechaza la cotización completa. Al aceptar una cotización agrupada, se crea una actividad pendiente por cada servicio incluido; el precio total permanece en la cotización.
+Cliente acepta o rechaza la cotización.
 ```json
 {
     "respuesta": "aceptada"
@@ -190,7 +184,7 @@ Cliente sube un documento a una actividad. Body tipo `form-data`:
 | Campo | Tipo | Requerido |
 |---|---|---|
 | archivo | File | ✅ |
-| categoria_documento_id | uuid | ❌ |
+| tipo_documento_id | uuid | ❌ |
 
 ### `POST /actividades/:id/entregables`
 Contador sube el entregable final y cierra la actividad como completada. Body tipo `form-data`:

@@ -6,34 +6,34 @@ export class CarpetasRepository {
 
         // 1. Obtener contadores
         const { data: contadores, error: errContadores } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, roles!inner(nombre)')
-            .eq('organizacion_id', orgId)
-            .eq('roles.nombre', 'contador');
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, rol!inner(nombre)')
+            .eq('despacho_id', orgId)
+            .eq('rol.nombre', 'contador');
 
         if (errContadores) throw new Error(errContadores.message);
 
         // 2. Obtener clientes
         const { data: clientes, error: errClientes } = await supabase
-            .from('usuarios')
-            .select('id, nombre, apellido_paterno, contador_id, regimenes_fiscales(nombre), roles!inner(nombre)')
-            .eq('organizacion_id', orgId)
-            .eq('roles.nombre', 'cliente');
+            .from('usuario')
+            .select('id, nombre, apellido_paterno, contador_id, regimen_fiscal(nombre), rol!inner(nombre)')
+            .eq('despacho_id', orgId)
+            .eq('rol.nombre', 'cliente');
 
         if (errClientes) throw new Error(errClientes.message);
 
         // 3. Obtener documentos generales (sin actividad asignada)
         const { data: documentos, error: errDocs } = await supabase
-            .from('documentos')
-            .select('id, nombre_archivo, ruta_archivo, cliente_id, categoria_documentos(nombre)')
-            .eq('organizacion_id', orgId)
+            .from('documento')
+            .select('id, nombre_archivo, ruta_archivo, cliente_id, tipo_documento(nombre)')
+            .eq('despacho_id', orgId)
             .is('actividad_id', null);
 
         if (errDocs) throw new Error(errDocs.message);
 
-        // 4. Obtener catálogo de categorías de documentos
+        // 4. Obtener catálogo de tipos de documento
         const { data: catDocs, error: errCats } = await supabase
-            .from('categoria_documentos')
+            .from('tipo_documento')
             .select('nombre')
             .eq('activo', true)
             .order('nombre');
@@ -53,7 +53,7 @@ export class CarpetasRepository {
                 const generalCat = { nombre: 'General', archivos: [] as any[] };
 
                 docsCliente.forEach(doc => {
-                    const docCatName = (doc.categoria_documentos as any)?.nombre;
+                    const docCatName = (doc.tipo_documento as any)?.nombre;
                     const docItem = { id: doc.id, nombre: doc.nombre_archivo, url: doc.ruta_archivo };
                     
                     const catTarget = categories.find(c => c.nombre === docCatName);
@@ -71,7 +71,7 @@ export class CarpetasRepository {
                 return {
                     id: cliente.id,
                     nombre: `${cliente.nombre} ${cliente.apellido_paterno || ''}`.trim(),
-                    regimen: (cliente.regimenes_fiscales as any)?.nombre || 'Sin régimen',
+                    regimen: (cliente.regimen_fiscal as any)?.nombre || 'Sin régimen',
                     totalArchivos: docsCliente.length,
                     categories
                 };
@@ -91,7 +91,7 @@ export class CarpetasRepository {
             const generalCat = { nombre: 'General', archivos: [] as any[] };
             
             docsCliente.forEach(doc => {
-                const docCatName = (doc.categoria_documentos as any)?.nombre;
+                const docCatName = (doc.tipo_documento as any)?.nombre;
                 const docItem = { id: doc.id, nombre: doc.nombre_archivo, url: doc.ruta_archivo };
                 const catTarget = categories.find(c => c.nombre === docCatName);
                 if (catTarget) catTarget.archivos.push(docItem);
@@ -105,7 +105,7 @@ export class CarpetasRepository {
             return {
                 id: cliente.id,
                 nombre: `${cliente.nombre} ${cliente.apellido_paterno || ''}`.trim(),
-                regimen: (cliente.regimenes_fiscales as any)?.nombre || 'Sin régimen',
+                regimen: (cliente.regimen_fiscal as any)?.nombre || 'Sin régimen',
                 totalArchivos: docsCliente.length,
                 categories
             };

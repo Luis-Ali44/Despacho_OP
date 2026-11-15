@@ -17,26 +17,26 @@ export async function GET(request: Request) {
         }
 
         // 2. Fetch ids para 'cliente', 'contador', 'activo'
-        const { data: roles } = await supabase.from('roles').select('id, nombre').in('nombre', ['cliente', 'contador']);
+        const { data: roles } = await supabase.from('rol').select('id, nombre').in('nombre', ['cliente', 'contador']);
         const clienteRoleId = roles?.find(r => r.nombre === 'cliente')?.id;
         const contadorRoleId = roles?.find(r => r.nombre === 'contador')?.id;
 
-        const { data: estatusUsuarios } = await supabase.from('estatus_usuarios').select('id, nombre').eq('nombre', 'activo').single();
+        const { data: estatusUsuarios } = await supabase.from('estatus_usuario').select('id, nombre').eq('nombre', 'activo').single();
         const estatusActivoId = estatusUsuarios?.id;
 
         // 3. Contar clientes activos
         const { count: clientesCount } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .select('*', { count: 'exact', head: true })
-            .eq('organizacion_id', org_id)
+            .eq('despacho_id', org_id)
             .eq('rol_id', clienteRoleId)
             .eq('estatus_id', estatusActivoId);
 
         // 4. Contar contadores activos
         const { count: contadoresCount } = await supabase
-            .from('usuarios')
+            .from('usuario')
             .select('*', { count: 'exact', head: true })
-            .eq('organizacion_id', org_id)
+            .eq('despacho_id', org_id)
             .eq('rol_id', contadorRoleId)
             .eq('estatus_id', estatusActivoId);
 
@@ -45,9 +45,9 @@ export async function GET(request: Request) {
         const pendienteId = estatusCot?.id;
 
         const { count: tareasCount } = await supabase
-            .from('cotizaciones')
+            .from('cotizacion')
             .select('*', { count: 'exact', head: true })
-            .eq('organizacion_id', org_id)
+            .eq('despacho_id', org_id)
             .eq('estatus_id', pendienteId);
 
         return NextResponse.json({ 

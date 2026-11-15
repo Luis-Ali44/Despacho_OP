@@ -31,10 +31,9 @@ export interface Cotizacion {
   id: string;
   titulo: string;
   descripcion: string;
-  notas_cliente: string;
   precio?: number;
   estatus: CotizacionEstatus;
-  actividad_catalogo_id: string;
+  servicio_categoria_id: string;
   fecha_creacion: string;
 }
 

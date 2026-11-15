@@ -21,14 +21,14 @@ export class CotizacionesService {
 
     // admin fija el precio
     static async fijarPrecio(cotizacionId: string, dto: FijarPrecioDTO, request: Request) {
-        const user = await getAuthUser(request);
-        return await CotizacionesRepository.fijarPrecio(cotizacionId, dto, user.id);
+        await getAuthUser(request);
+        return await CotizacionesRepository.fijarPrecio(cotizacionId, dto);
     }
 
     // admin rechaza directamente una cotizacion
     static async rechazarPorAdmin(cotizacionId: string, request: Request) {
-        const user = await getAuthUser(request);
-        return await CotizacionesRepository.rechazarPorAdmin(cotizacionId, user.id);
+        await getAuthUser(request);
+        return await CotizacionesRepository.rechazarPorAdmin(cotizacionId);
     }
 
     // cliente acepta o rechaza

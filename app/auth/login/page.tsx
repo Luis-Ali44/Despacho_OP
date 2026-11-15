@@ -62,11 +62,9 @@ export default function Login() {
                 return;
             }
 
-            setStatus("success");
-
             // Persiste la sesión de Supabase como cookies HttpOnly en el servidor
             // para que el middleware pueda leerla en requests subsecuentes
-            await fetch('/api/auth/session', {
+            const sessionRes = await fetch('/api/auth/session', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -74,6 +72,15 @@ export default function Login() {
                     refresh_token: data.refresh_token,
                 }),
             });
+
+            if (!sessionRes.ok) {
+                const sessionData = await sessionRes.json();
+                setStatus("error");
+                setApiError(sessionData.error ?? "No se pudo establecer la sesión. Intenta de nuevo.");
+                return;
+            }
+
+            setStatus("success");
             
             // determina la ruta destino segun el nombre del rol devuelto por la API
             const role = String(data.role ?? "").toLowerCase();

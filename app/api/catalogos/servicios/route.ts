@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { NotificacionesService } from '@/core/services/notificaciones.service';
+import { CatalogosService } from '@/core/services/catalogos.service';
 
-export async function GET(request: Request) {
+export async function GET() {
     try {
-        const data = await NotificacionesService.getMisNotificaciones(request);
+        const data = await CatalogosService.getServiciosParaCotizar();
         return NextResponse.json({ success: true, data }, { status: 200 });
     } catch (error) {
         const message = error instanceof Error ? error.message : 'Error interno del servidor';

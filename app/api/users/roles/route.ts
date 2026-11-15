@@ -8,7 +8,7 @@ export async function GET(request: Request) {
         const supabase = await createClient();
         
         const { data, error } = await supabase
-            .from('roles')
+            .from('rol')
             .select('id, nombre');
             
         if (error) throw new Error(error.message);

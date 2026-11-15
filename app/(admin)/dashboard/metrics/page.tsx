@@ -41,8 +41,8 @@ export default function Metrics() {
             }
             if (jsonUsers.success) {
                 const allUsers = jsonUsers.data || [];
-                const clis = allUsers.filter((u: any) => u.roles?.nombre === 'cliente');
-                const conts = allUsers.filter((u: any) => u.roles?.nombre === 'contador');
+                const clis = allUsers.filter((u: any) => u.rol?.nombre === 'cliente');
+                const conts = allUsers.filter((u: any) => u.rol?.nombre === 'contador');
                 setClientes(clis);
                 setContadores(conts);
             }
@@ -154,10 +154,10 @@ export default function Metrics() {
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                {cliente.regimenes_fiscales ? (
-                                                    <Badge 
-                                                        text={cliente.regimenes_fiscales.nombre} 
-                                                        variant="ghost" 
+                                                {cliente.regimen_fiscal ? (
+                                                    <Badge
+                                                        text={cliente.regimen_fiscal.nombre}
+                                                        variant="ghost"
                                                     />
                                                 ) : (
                                                     <span className="text-slate-400 text-xs italic">Sin régimen</span>
@@ -184,9 +184,9 @@ export default function Metrics() {
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <Badge 
-                                                    text={cliente.estatus_usuarios?.nombre ? cliente.estatus_usuarios.nombre.charAt(0).toUpperCase() + cliente.estatus_usuarios.nombre.slice(1) : "Desconocido"} 
-                                                    variant={cliente.estatus_usuarios?.nombre === "activo" ? "success" : "danger"} 
+                                                <Badge
+                                                    text={cliente.estatus_usuario?.nombre ? cliente.estatus_usuario.nombre.charAt(0).toUpperCase() + cliente.estatus_usuario.nombre.slice(1) : "Desconocido"}
+                                                    variant={cliente.estatus_usuario?.nombre === "activo" ? "success" : "danger"}
                                                 />
                                             </td>
                                         </tr>

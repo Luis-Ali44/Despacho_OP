@@ -11,14 +11,14 @@ export async function GET(request: Request) {
 
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('actividades')
+            .from('actividad')
             .select(`
                 id, titulo, descripcion, precio, fecha_creacion,
                 estatus_actividad(nombre),
-                usuarios!actividades_cliente_id_fkey(nombre, apellido_paterno),
-                contador:usuarios!actividades_contador_id_fkey(nombre, apellido_paterno)
+                cliente:usuario!actividad_cliente_id_fkey(nombre, apellido_paterno),
+                contador:usuario!actividad_contador_id_fkey(nombre, apellido_paterno)
             `)
-            .eq('organizacion_id', organizacionId)
+            .eq('despacho_id', organizacionId)
             .order('fecha_creacion', { ascending: false });
 
         if (error) throw new Error(error.message);

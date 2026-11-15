@@ -2,14 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Badge } from "@/app/components/ui/Badge";
-import { ChatBox } from "@/app/components/ui/ChatBox";
 import { PageHeader } from "@/app/components/ui/PageHeader";
-import { Button } from "@/app/components/ui/Button";
-import { useProfile } from "@/app/components/layout/ProfileContext";
 import {
     LuFileText,
     LuDownload,
-    LuMessageSquare,
     LuLoader,
     LuUpload,
     LuX
@@ -34,8 +30,6 @@ type HistorialItem = {
 };
 
 export default function ResultsPage() {
-    const { profile } = useProfile();
-    const [chatAbierto, setChatAbierto] = useState(true);
     const [historial, setHistorial] = useState<HistorialItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -45,9 +39,6 @@ export default function ResultsPage() {
     const [uploadActividadId, setUploadActividadId] = useState<string | null>(null);
     const [uploadFile, setUploadFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
-
-    // Chat states
-    const [conversacionId, setConversacionId] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchResultados = async () => {
@@ -64,7 +55,7 @@ export default function ResultsPage() {
                             id: act.id,
                             tipo: act.titulo || "Actividad", 
                             periodo: new Date(act.fecha_creacion || act.created_at).toLocaleDateString(),
-                            fechaEntrega: act.estatus_actividad.nombre === "completada" ? new Date(act.updated_at || act.created_at).toLocaleDateString() : null,
+                            fechaEntrega: null,
                             estatus,
                             documentos: (act.documentos || []).filter((doc: any) => doc.subido_por_id && doc.subido_por_id !== act.cliente_id)
                         };
@@ -80,31 +71,6 @@ export default function ResultsPage() {
 
         fetchResultados();
     }, []);
-
-    useEffect(() => {
-        if (conversacionId) return;
-
-        const fetchConversaciones = async () => {
-            try {
-                const res = await fetch('/api/conversaciones');
-                const result = await res.json();
-                if (result.success && result.data?.length > 0) {
-                    const chat = result.data.find((c: any) => c.tipo === 'contador_cliente');
-                    if (chat) setConversacionId(chat.id);
-                }
-            } catch (err) {
-                console.error(err);
-            }
-        };
-
-        fetchConversaciones();
-
-        const interval = setInterval(() => {
-            fetchConversaciones();
-        }, 3000);
-
-        return () => clearInterval(interval);
-    }, [conversacionId]);
 
     const handleDownload = async (docId: string) => {
         setDownloadingId(docId);
@@ -165,75 +131,12 @@ export default function ResultsPage() {
         }
     };
 
-    const handleStartConversacion = async (primerMensaje: string) => {
-        if (!profile?.contador_id) {
-            toast.error("No tienes un contador asignado todavía.");
-            throw new Error("Sin contador asignado");
-        }
-
-        try {
-            // Crear conversacion
-            const resChat = await fetch('/api/conversaciones', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    tipo: 'contador_cliente',
-                    contraparteId: profile.contador_id
-                })
-            });
-            const jsonChat = await resChat.json();
-            
-            if (jsonChat.success && jsonChat.data?.id) {
-                setConversacionId(jsonChat.data.id);
-                // Enviar primer mensaje
-                const resMsg = await fetch(`/api/conversaciones/${jsonChat.data.id}/mensajes`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contenido: primerMensaje })
-                });
-                const jsonMsg = await resMsg.json();
-                if (!jsonMsg.success) {
-                    toast.error(jsonMsg.error || "No se pudo enviar el primer mensaje");
-                    throw new Error(jsonMsg.error);
-                }
-            } else {
-                toast.error(jsonChat.error || "No se pudo iniciar la conversación");
-                throw new Error(jsonChat.error);
-            }
-        } catch (error: any) {
-            console.error("Error al iniciar conversación:", error);
-            if (!error?.message?.includes("Sin contador")) {
-                toast.error("Error al iniciar la conversación o enviar mensaje");
-            }
-            throw error;
-        }
-    };
-
     return (
         <div className="w-full h-full flex flex-col gap-6 overflow-y-auto pr-1">
-            <div className="flex items-start justify-between gap-4">
-                <PageHeader 
-                    title="Mis resultados" 
-                    subtitle="Historial de declaraciones y documentos entregados por el despacho" 
-                />
-
-                <Button
-                    text={chatAbierto ? "Ocultar Chat" : "Mostrar Chat"}
-                    icon={<LuMessageSquare className="w-4 h-4" />}
-                    onClick={() => setChatAbierto(!chatAbierto)}
-                    className="mt-1"
-                />
-            </div>
-
-            {chatAbierto && (
-                <div className="animate-in fade-in slide-in-from-top-4 duration-300">
-                    <ChatBox
-                        titulo="Chat con tu contador asignado"
-                        conversacionId={conversacionId}
-                        onStartConversacion={handleStartConversacion}
-                    />
-                </div>
-            )}
+            <PageHeader
+                title="Mis resultados"
+                subtitle="Historial de declaraciones y documentos entregados por el despacho"
+            />
 
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <div className="flex items-center justify-between mb-5">

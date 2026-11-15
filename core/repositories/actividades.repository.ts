@@ -6,7 +6,7 @@ export class ActividadesRepository {
     public static async get_actividad_data(id: string): Promise<any> {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from("actividades")
+            .from("actividad")
             .select()
             .eq('id', id)
             .single();
@@ -32,10 +32,10 @@ export class ActividadesRepository {
     public static async getInsumos(actividadId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('actividades')
+            .from('actividad')
             .select(`
-                cotizaciones(notas_cliente),
-                documentos(id, nombre_archivo, ruta_archivo)
+                cotizacion(descripcion),
+                documento(id, nombre_archivo, ruta_archivo)
             `)
             .eq('id', actividadId)
             .single();
@@ -50,7 +50,7 @@ export class ActividadesRepository {
         const estatusId = await this.getEstatusId(nombreEstatus);
 
         const { data, error } = await supabase
-            .from('actividades')
+            .from('actividad')
             .update({ estatus_id: estatusId })
             .eq('id', actividadId)
             .select()
@@ -60,19 +60,19 @@ export class ActividadesRepository {
         return data;
     }
 
-    // insertar documento en la tabla documentos
+    // insertar documento en la tabla documento
     public static async insertarDocumento(payload: {
         actividad_id: string;
-        organizacion_id: string;
+        despacho_id: string;
         cliente_id: string;
         subido_por_id: string;
         nombre_archivo: string;
         ruta_archivo: string;
-        categoria_documento_id?: string;
+        tipo_documento_id?: string;
     }) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('documentos')
+            .from('documento')
             .insert(payload)
             .select()
             .single();
@@ -101,12 +101,12 @@ export class ActividadesRepository {
     public static async getResultados(clienteId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('actividades')
+            .from('actividad')
             .select(`
                 *,
-                documentos(id, nombre_archivo, ruta_archivo, subido_por_id),
+                documentos:documento(id, nombre_archivo, ruta_archivo, subido_por_id),
                 estatus_actividad(nombre),
-                cotizaciones(titulo, descripcion)
+                cotizacion(titulo, descripcion)
             `)
             .eq('cliente_id', clienteId)
             .order('fecha_creacion', { ascending: false });
@@ -119,11 +119,11 @@ export class ActividadesRepository {
     public static async findByContador(contadorId: string) {
         const supabase = await createClient();
         const { data, error } = await supabase
-            .from('actividades')
+            .from('actividad')
             .select(`
                 id, titulo, descripcion, fecha_creacion,
                 estatus_actividad(nombre),
-                usuarios!actividades_cliente_id_fkey(nombre, apellido_paterno)
+                usuario!actividad_cliente_id_fkey(nombre, apellido_paterno)
             `)
             .eq('contador_id', contadorId)
             .order('fecha_creacion', { ascending: false });
@@ -144,12 +144,12 @@ export class ActividadesRepository {
             .single();
 
         const query = supabase
-            .from('actividades')
+            .from('actividad')
             .select(`
                 *,
-                documentos(id, nombre_archivo, ruta_archivo, subido_por_id),
+                documentos:documento(id, nombre_archivo, ruta_archivo, subido_por_id),
                 estatus_actividad(nombre),
-                cotizaciones(titulo, descripcion)
+                cotizacion(titulo, descripcion)
             `)
             .eq('cliente_id', clienteId)
             .order('fecha_creacion', { ascending: false });

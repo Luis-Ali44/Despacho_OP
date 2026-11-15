@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
     }, { status: 200 })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Error al iniciar sesión.'
+    console.error('[LOGIN ERROR]', message)
     const status = message.startsWith('Credenciales inválidas') ? 401 : 403
     return NextResponse.json({ error: message }, { status })
   }

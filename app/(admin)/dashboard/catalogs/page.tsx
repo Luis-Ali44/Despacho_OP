@@ -17,10 +17,10 @@ type CatalogoSection = {
 };
 
 const SECCIONES: CatalogoSection[] = [
-    { titulo: "Regímenes fiscales",            tabla: "regimenes_fiscales",   icon: <LuFileText /> },
-    { titulo: "Tipos de documento / tarea",    tabla: "catalogo_actividades", icon: <LuBriefcase /> },
+    { titulo: "Regímenes fiscales",            tabla: "regimen_fiscal",       icon: <LuFileText /> },
+    { titulo: "Servicios",                     tabla: "servicio",             icon: <LuBriefcase /> },
     { titulo: "Especialidades de contadores",  tabla: "especialidad_contador", icon: <LuBriefcase /> },
-    { titulo: "Categorías de documentos",      tabla: "categoria_documentos", icon: <LuFolderOpen /> },
+    { titulo: "Tipos de documentos",            tabla: "tipo_documento",       icon: <LuFolderOpen /> },
 ];
 
 function CatalogoCard({ seccion }: { seccion: CatalogoSection }) {

@@ -22,17 +22,27 @@ export class UsersService {
 
         // verificar que el usuario este activo antes de continuar
         const { data: usuarioData, error: usuarioError } = await supabase
-            .from('usuarios')
-            .select('estatus_usuarios(nombre)')
+            .from('usuario')
+            .select('estatus_id')
             .eq('id', data.user.id)
             .single();
 
         if (usuarioError) {
+            console.error('[LOGIN] Error verificando usuario:', usuarioError.message, usuarioError.code)
             await supabase.auth.signOut();
             throw new Error('No se pudo verificar el estado de la cuenta.');
         }
 
-        const estatusNombre = (usuarioData?.estatus_usuarios as unknown as { nombre: string } | null)?.nombre;
+        // obtener el nombre del estatus por id
+        let estatusNombre: string | null = null;
+        if (usuarioData?.estatus_id) {
+            const { data: estatusData } = await supabase
+                .from('estatus_usuario')
+                .select('nombre')
+                .eq('id', usuarioData.estatus_id)
+                .single();
+            estatusNombre = estatusData?.nombre ?? null;
+        }
 
         if (estatusNombre === 'inactivo') {
             // revocar la sesion inmediatamente para que no quede activa

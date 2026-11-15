@@ -20,7 +20,6 @@ export default function UsersManagement() {
     const [contadores, setContadores] = useState<any[]>([]);
     const [roles, setRoles] = useState<{id: string, nombre: string}[]>([]);
     const [regimenes, setRegimenes] = useState<{id: string, nombre: string}[]>([]);
-    const [especialidades, setEspecialidades] = useState<{id: string, nombre: string}[]>([]);
 
     // Form state
     const [formData, setFormData] = useState({
@@ -30,7 +29,6 @@ export default function UsersManagement() {
         password: "",
         rfc: "",
         regimen_fiscal_id: "",
-        especialidad_contador: "",
     });
 
     const fetchUsers = async () => {
@@ -41,8 +39,8 @@ export default function UsersManagement() {
             if (res.ok) {
                 const json = await res.json();
                 const allUsers = json.data || [];
-                setClientes(allUsers.filter((u: any) => u.roles?.nombre === 'cliente'));
-                setContadores(allUsers.filter((u: any) => u.roles?.nombre === 'contador'));
+                setClientes(allUsers.filter((u: any) => u.rol?.nombre === 'cliente'));
+                setContadores(allUsers.filter((u: any) => u.rol?.nombre === 'contador'));
             }
         } catch (error) {
             console.error("Error fetching users", error);
@@ -66,7 +64,7 @@ export default function UsersManagement() {
 
     const fetchRegimenes = async () => {
         try {
-            const res = await fetch("/api/catalogos/regimenes_fiscales");
+            const res = await fetch("/api/catalogos/regimen_fiscal");
             if (res.ok) {
                 const json = await res.json();
                 setRegimenes(json.data || []);
@@ -76,23 +74,10 @@ export default function UsersManagement() {
         }
     };
 
-    const fetchEspecialidades = async () => {
-        try {
-            const res = await fetch("/api/catalogos/especialidad_contador?soloActivos=true");
-            if (res.ok) {
-                const json = await res.json();
-                setEspecialidades(json.data || []);
-            }
-        } catch (error) {
-            console.error("Error fetching especialidades", error);
-        }
-    };
-
     useEffect(() => {
         fetchUsers();
         fetchRoles();
         fetchRegimenes();
-        fetchEspecialidades();
     }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -120,10 +105,6 @@ export default function UsersManagement() {
             delete (payload as any).regimen_fiscal_id;
         }
 
-        if (activeTab === "clientes" || !payload.especialidad_contador) {
-            delete (payload as any).especialidad_contador;
-        }
-
         try {
             const res = await fetch("/api/users", {
                 method: "POST",
@@ -143,7 +124,6 @@ export default function UsersManagement() {
                     password: "",
                     rfc: "",
                     regimen_fiscal_id: "",
-                    especialidad_contador: "",
                 });
                 fetchUsers(); // recargar
             } else {
@@ -241,18 +221,18 @@ export default function UsersManagement() {
         },
         {
             header: "Estatus",
-            cell: (item) => <Badge text={item.estatus_usuarios?.nombre === "activo" ? "Activo" : "Inactivo"} variant={item.estatus_usuarios?.nombre === "activo" ? "success" : "ghost"} />
+            cell: (item) => <Badge text={item.estatus_usuario?.nombre === "activo" ? "Activo" : "Inactivo"} variant={item.estatus_usuario?.nombre === "activo" ? "success" : "ghost"} />
         },
         {
             header: "Acción",
             cell: (item) => {
-                const isActivo = item.estatus_usuarios?.nombre === "activo";
+                const isActivo = item.estatus_usuario?.nombre === "activo";
                 return (
                     <Button 
                         text={isActivo ? "Inactivar" : "Activar"} 
                         variant={isActivo ? "destructive" : "outline"} 
                         className="px-3 py-1.5 text-xs"
-                        onClick={() => handleToggleStatus(item.id, item.estatus_usuarios?.nombre)}
+                        onClick={() => handleToggleStatus(item.id, item.estatus_usuario?.nombre)}
                     />
                 );
             }
@@ -275,18 +255,18 @@ export default function UsersManagement() {
         },
         {
             header: "Estatus",
-            cell: (item) => <Badge text={item.estatus_usuarios?.nombre === "activo" ? "Activo" : "Inactivo"} variant={item.estatus_usuarios?.nombre === "activo" ? "success" : "ghost"} />
+            cell: (item) => <Badge text={item.estatus_usuario?.nombre === "activo" ? "Activo" : "Inactivo"} variant={item.estatus_usuario?.nombre === "activo" ? "success" : "ghost"} />
         },
         {
             header: "Acción",
             cell: (item) => {
-                const isActivo = item.estatus_usuarios?.nombre === "activo";
+                const isActivo = item.estatus_usuario?.nombre === "activo";
                 return (
                     <Button 
                         text={isActivo ? "Inactivar" : "Activar"} 
                         variant={isActivo ? "destructive" : "outline"} 
                         className="px-3 py-1.5 text-xs"
-                        onClick={() => handleToggleStatus(item.id, item.estatus_usuarios?.nombre)}
+                        onClick={() => handleToggleStatus(item.id, item.estatus_usuario?.nombre)}
                     />
                 );
             }
@@ -399,26 +379,6 @@ export default function UsersManagement() {
                                 </div>
                             )}
 
-                            {activeTab === "contadores" && (
-                                <div className="flex flex-col gap-2 w-full">
-                                    <label htmlFor="especialidad_contador" className="text-base font-medium text-slate-700">
-                                        Especialidad
-                                    </label>
-                                    <select
-                                        id="especialidad_contador"
-                                        name="especialidad_contador"
-                                        value={formData.especialidad_contador}
-                                        onChange={handleChange}
-                                        className="w-full bg-navy-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-navy-700 transition-all text-base cursor-pointer"
-                                        required
-                                    >
-                                        <option value="">Selecciona una especialidad...</option>
-                                        {especialidades.map(e => (
-                                            <option key={e.id} value={e.id}>{e.nombre}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
                         </div>
 
                         <div className="flex items-center gap-4 mt-4">

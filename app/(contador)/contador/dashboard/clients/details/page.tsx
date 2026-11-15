@@ -1,27 +1,29 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
     LuArrowLeft,
     LuBuilding2,
     LuInbox,
-    LuMessageSquare,
     LuUpload,
     LuFolder,
     LuFileText,
     LuX
 } from "react-icons/lu";
 import { FileAttachment } from "@/app/components/ui/FileAttachment";
-import { ChatBox } from "@/app/components/ui/ChatBox";
 import { Button } from "@/app/components/ui/Button";
 
+type ActividadConEstatus = {
+    id: string;
+    estatus_actividad?: { nombre: string } | { nombre: string }[] | null;
+};
 
 function ClientDetailsContent() {
     const searchParams = useSearchParams();
     const cliente_id = searchParams.get('cliente_id');
-    const [activeTab, setActiveTab] = useState<"actividades" | "chat" | "entregables" | "carpeta">("actividades");
+    const [activeTab, setActiveTab] = useState<"actividades" | "entregables" | "carpeta">("actividades");
     const [clienteInfo, setClienteInfo] = useState<{nombre: string, email: string} | null>(null);
 
     const [actividades, setActividades] = useState<any[]>([]);
@@ -31,9 +33,20 @@ function ClientDetailsContent() {
     const [selectedActividadId, setSelectedActividadId] = useState<string>("");
     const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
 
-    // Chat: conversación con este cliente
-    const [conversacionId, setConversacionId] = useState<string | null>(null);
-    const [conversacionCargando, setConversacionCargando] = useState(false);
+    const updateActividades = useCallback((data: ActividadConEstatus[]) => {
+        setActividades(data);
+        const pendientes = data.filter((actividad) => {
+            const relacion = actividad.estatus_actividad;
+            const estatus = Array.isArray(relacion) ? relacion[0]?.nombre : relacion?.nombre;
+            return Boolean(estatus) && estatus !== 'completada';
+        });
+        setActividadesPendientes(pendientes);
+        setSelectedActividadId((currentId) =>
+            pendientes.some((actividad) => actividad.id === currentId)
+                ? currentId
+                : pendientes[0]?.id ?? ''
+        );
+    }, []);
 
     // Fetch data
     useEffect(() => {
@@ -56,20 +69,7 @@ function ClientDetailsContent() {
                 .then(res => res.json())
                 .then(json => {
                     if (json.success && json.data) {
-                        setActividades(json.data);
-                    }
-                })
-                .catch(console.error);
-
-            // Actividades pendientes — solo para el select de entregables
-            fetch(`/api/actividades/resultados?cliente_id=${cliente_id}&solo_pendientes=true`)
-                .then(res => res.json())
-                .then(json => {
-                    if (json.success && json.data) {
-                        setActividadesPendientes(json.data);
-                        if (json.data.length > 0) {
-                            setSelectedActividadId(json.data[0].id);
-                        }
+                        updateActividades(json.data);
                     }
                 })
                 .catch(console.error);
@@ -84,7 +84,7 @@ function ClientDetailsContent() {
                 })
                 .catch(console.error);
         }
-    }, [cliente_id]);
+    }, [cliente_id, updateActividades]);
 
     const handleUploadEntregable = async () => {
         if (!selectedActividadId || filesToUpload.length === 0) return;
@@ -104,11 +104,10 @@ function ClientDetailsContent() {
                 alert("Entregables subidos exitosamente");
                 setFilesToUpload([]);
                 // Refrescar el listado para que la actividad completada desaparezca del select
-                const actRes = await fetch(`/api/actividades/resultados?cliente_id=${cliente_id}&solo_pendientes=true`);
+                const actRes = await fetch(`/api/actividades/resultados?cliente_id=${cliente_id}`);
                 const actJson = await actRes.json();
                 if (actJson.success && actJson.data) {
-                    setActividadesPendientes(actJson.data);
-                    setSelectedActividadId(actJson.data.length > 0 ? actJson.data[0].id : "");
+                    updateActividades(actJson.data);
                 }
             } else {
                 alert(`Error: ${json.error}`);
@@ -118,62 +117,6 @@ function ClientDetailsContent() {
             alert("Error al subir archivo");
         } finally {
             setIsUploading(false);
-        }
-    };
-
-    // Buscar conversación existente con el cliente cuando el contador abre la pestaña de chat
-    useEffect(() => {
-        if (activeTab !== 'chat' || !cliente_id || conversacionId) return;
-
-        const fetchConversacion = async () => {
-            try {
-                const res = await fetch('/api/conversaciones');
-                const json = await res.json();
-                if (json.success && json.data?.length > 0) {
-                    const chat = json.data.find(
-                        (c: any) => c.tipo === 'contador_cliente' && c.cliente_id === cliente_id
-                    );
-                    if (chat) setConversacionId(chat.id);
-                }
-            } catch (err) {
-                console.error('Error al buscar conversación:', err);
-            }
-        };
-
-        fetchConversacion();
-
-        const interval = setInterval(() => {
-            fetchConversacion();
-        }, 3000);
-
-        return () => clearInterval(interval);
-    }, [activeTab, cliente_id, conversacionId]);
-
-    // Crear conversación con el cliente si el contador escribe el primer mensaje
-    const handleStartConversacion = async (primerMensaje: string) => {
-        if (!cliente_id) return;
-        try {
-            const resChat = await fetch('/api/conversaciones', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    tipo: 'contador_cliente',
-                    contraparteId: cliente_id,
-                }),
-            });
-            const jsonChat = await resChat.json();
-            if (jsonChat.success) {
-                setConversacionId(jsonChat.data.id);
-                await fetch(`/api/conversaciones/${jsonChat.data.id}/mensajes`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contenido: primerMensaje }),
-                });
-            } else {
-                alert(jsonChat.error);
-            }
-        } catch (error) {
-            console.error(error);
         }
     };
 
@@ -194,7 +137,6 @@ function ClientDetailsContent() {
 
     const tabs = [
         { id: "actividades", label: "Bandeja de Actividades", icon: LuInbox },
-        { id: "chat", label: "Chat Operativo", icon: LuMessageSquare },
         { id: "entregables", label: "Cargar Entregables", icon: LuUpload },
         { id: "carpeta", label: "Carpeta General", icon: LuFolder },
     ] as const;
@@ -306,22 +248,6 @@ function ClientDetailsContent() {
                     </div>
                 )}
 
-                {activeTab === "chat" && (
-                    <div className="bg-white rounded-2xl p-2 shadow-sm border border-slate-200 h-full min-h-[500px]">
-                        {conversacionCargando ? (
-                            <div className="flex justify-center items-center h-full">
-                                <span className="text-sm text-slate-400">Cargando chat...</span>
-                            </div>
-                        ) : (
-                            <ChatBox
-                                titulo={`Chat con ${clienteInfo ? clienteInfo.nombre : "Cliente"}`}
-                                conversacionId={conversacionId}
-                                onStartConversacion={handleStartConversacion}
-                            />
-                        )}
-                    </div>
-                )}
-
                 {activeTab === "entregables" && (
                     <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm max-w-xl space-y-6">
                         <div>
@@ -400,7 +326,7 @@ function ClientDetailsContent() {
                         </div>
 
                         <Button
-                            text={isUploading ? "Subiendo..." : "Subir Documento(s) y Notificar al Cliente"}
+                            text={isUploading ? "Subiendo..." : "Subir Entregable(s)"}
                             icon={<LuUpload className="w-4 h-4" />}
                             className="w-full justify-center py-3.5 mt-2"
                             onClick={handleUploadEntregable}
@@ -432,8 +358,8 @@ function ClientDetailsContent() {
                                 </p>
                             </div>
                         ) : (
-                            Array.from(new Set(archivosGenerales.map(a => a.categoria_documentos?.nombre || 'Otros'))).map(cat => {
-                                const filesInCat = archivosGenerales.filter(a => (a.categoria_documentos?.nombre || 'Otros') === cat);
+                            Array.from(new Set(archivosGenerales.map(a => a.tipo_documento?.nombre || 'Otros'))).map(cat => {
+                                const filesInCat = archivosGenerales.filter(a => (a.tipo_documento?.nombre || 'Otros') === cat);
                                 return (
                                     <div key={cat} className="space-y-3">
                                         <div className="flex items-center gap-2">

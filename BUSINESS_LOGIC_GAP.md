@@ -1,6 +1,8 @@
 # Análisis de Lógica de Negocio vs Implementación API — Despacho RC
 
 > Generado el 2026-09-18. Cruza el documento de reglas de negocio con el código fuente actual.
+>
+> **Aviso:** este análisis es una instantánea histórica y no está actualizado para el esquema singular descrito en [DATABASE.md](./DATABASE.md). Puede mencionar tablas, rutas o funciones que ya cambiaron o se retiraron. Consulta [API_STATUS.md](./API_STATUS.md) para el inventario actual de rutas.
 
 ---
 
