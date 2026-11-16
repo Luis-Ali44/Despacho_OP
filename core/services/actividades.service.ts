@@ -1,8 +1,25 @@
-﻿import { ActualizarEstatusDTO, SubirEntregableDTO } from '../schemas/actividad.schema';
+import { ActualizarEstatusDTO } from '../schemas/actividad.schema';
 import { ActividadesRepository } from '../repositories/actividades.repository';
 import { getAuthUser } from '../db/get-user';
+import { createClient } from '../db/server';
+import { CreateActivityDocumentSchema, CreateDeliverablesSchema } from '../schemas/document-upload.schema';
+import {
+    DocumentUploadAuthorizationError,
+    DocumentUploadValidationError,
+    validateUploadedDocument,
+} from '../utils/document-upload';
 
 export class ActividadesService {
+
+    private static async limpiarArchivosSubidos(paths: string[], cause: unknown): Promise<never> {
+        const supabase = await createClient();
+        const { error } = await supabase.storage.from('documentos').remove(paths);
+        if (error) {
+            const causeMessage = cause instanceof Error ? cause.message : 'Error desconocido';
+            throw new Error(`${causeMessage}; no se pudieron limpiar los archivos subidos: ${error.message}`);
+        }
+        throw cause;
+    }
 
     static async get_actividad(id: string) {
         return await ActividadesRepository.get_actividad_data(id);
@@ -20,43 +37,36 @@ export class ActividadesService {
     static async subirDocumentoCliente(
         actividadId: string,
         request: Request,
-        formData: FormData
+        payload: unknown
     ) {
         const user = await getAuthUser(request);
-
-        // extraemos los campos del form
-        const archivo = formData.get('archivo') as File;
-        const tipoDocumentoId = formData.get('tipo_documento_id') as string | null;
-
-        if (!archivo) throw new Error('El archivo es requerido');
-
-        // convertimos el archivo a buffer para subirlo a storage
-        const buffer = Buffer.from(await archivo.arrayBuffer());
-        const extension = archivo.name.split('.').pop();
-        const nombreUnico = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
-        const rutaStorage = `actividades/${actividadId}/${nombreUnico}`;
-
-        // 1. subimos el archivo a storage
-        const rutaGuardada = await ActividadesRepository.subirArchivoStorage(
-            'documentos',
-            rutaStorage,
-            buffer,
-            archivo.type
-        );
-
-        // 2. obtenemos los datos del usuario para llenar los campos requeridos
+        const parsed = CreateActivityDocumentSchema.safeParse(payload);
+        if (!parsed.success) {
+            throw new DocumentUploadValidationError(
+                `Datos inválidos: ${parsed.error.issues[0]?.message ?? 'Revisa el archivo'}`
+            );
+        }
+        const { file, tipo_documento_id: tipoDocumentoId } = parsed.data;
         const actividad = await ActividadesRepository.get_actividad_data(actividadId);
+        if (actividad.cliente_id !== user.id) {
+            throw new DocumentUploadAuthorizationError('No tienes permiso para subir archivos a esta actividad');
+        }
+        validateUploadedDocument(file, `actividades/${actividadId}`);
 
-        // 3. insertamos el registro en la tabla documentos
-        const docRes = await ActividadesRepository.insertarDocumento({
-            actividad_id: actividadId,
-            despacho_id: actividad.despacho_id,
-            cliente_id: user.id,
-            subido_por_id: user.id,
-            nombre_archivo: archivo.name,
-            ruta_archivo: rutaGuardada,
-            tipo_documento_id: tipoDocumentoId ?? undefined,
-        });
+        let docRes;
+        try {
+            docRes = await ActividadesRepository.insertarDocumento({
+                actividad_id: actividadId,
+                despacho_id: actividad.despacho_id,
+                cliente_id: user.id,
+                subido_por_id: user.id,
+                nombre_archivo: file.name,
+                ruta_archivo: file.path,
+                tipo_documento_id: tipoDocumentoId ?? undefined,
+            });
+        } catch (error) {
+            await this.limpiarArchivosSubidos([file.path], error);
+        }
 
         return docRes;
     }
@@ -65,42 +75,38 @@ export class ActividadesService {
     static async subirEntregable(
         actividadId: string,
         request: Request,
-        formData: FormData
+        payload: unknown
     ) {
         const user = await getAuthUser(request);
-
-        const archivos = formData.getAll('archivo') as File[];
-        if (!archivos || archivos.length === 0) throw new Error('Se requiere al menos un archivo entregable');
-
-        // 1. obtenemos datos de la actividad para llenar cliente_id y despacho_id
-        const actividad = await ActividadesRepository.get_actividad_data(actividadId);
-
-        const documentosInsertados = [];
-
-        for (const archivo of archivos) {
-            const buffer = Buffer.from(await archivo.arrayBuffer());
-            const extension = archivo.name.split('.').pop();
-            const nombreUnico = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
-            const rutaStorage = `actividades/${actividadId}/entregables/${nombreUnico}`;
-
-            // 2. subimos el archivo a storage
-            const rutaGuardada = await ActividadesRepository.subirArchivoStorage(
-                'documentos',
-                rutaStorage,
-                buffer,
-                archivo.type
+        const parsed = CreateDeliverablesSchema.safeParse(payload);
+        if (!parsed.success) {
+            throw new DocumentUploadValidationError(
+                `Datos inválidos: ${parsed.error.issues[0]?.message ?? 'Selecciona al menos un archivo'}`
             );
+        }
 
-            // 3. insertamos el documento entregable
-            const entregableDoc = await ActividadesRepository.insertarDocumento({
-                actividad_id: actividadId,
-                despacho_id: actividad.despacho_id,
-                cliente_id: actividad.cliente_id,
-                subido_por_id: user.id,
-                nombre_archivo: archivo.name,
-                ruta_archivo: rutaGuardada,
-            });
-            documentosInsertados.push(entregableDoc);
+        const actividad = await ActividadesRepository.get_actividad_data(actividadId);
+        if (actividad.contador_id !== user.id) {
+            throw new DocumentUploadAuthorizationError('No tienes permiso para subir entregables a esta actividad');
+        }
+
+        const prefix = `actividades/${actividadId}/entregables`;
+        for (const file of parsed.data.files) validateUploadedDocument(file, prefix);
+
+        let documentosInsertados;
+        try {
+            documentosInsertados = await ActividadesRepository.insertarDocumentos(
+                parsed.data.files.map((file) => ({
+                    actividad_id: actividadId,
+                    despacho_id: actividad.despacho_id,
+                    cliente_id: actividad.cliente_id,
+                    subido_por_id: user.id,
+                    nombre_archivo: file.name,
+                    ruta_archivo: file.path,
+                }))
+            );
+        } catch (error) {
+            await this.limpiarArchivosSubidos(parsed.data.files.map((file) => file.path), error);
         }
 
         // 4. marcamos la actividad como completada (una sola vez)

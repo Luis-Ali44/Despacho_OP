@@ -1,45 +1,31 @@
 import { createClient } from '@/core/db/server';
 import { getAuthUser } from '@/core/db/get-user';
+import { UserRepository } from '@/core/repositories/usuarios.repository';
+import { CreateGeneralDocumentSchema } from '@/core/schemas/document-upload.schema';
+import { DocumentUploadValidationError, validateUploadedDocument } from '@/core/utils/document-upload';
 
 export class CarpetasService {
 
     // inserta un documento en la carpeta general sin vincular cotizacion ni actividad
-    static async subirArchivoGeneral(request: Request, formData: FormData) {
+    static async subirArchivoGeneral(request: Request, payload: unknown) {
+        const parsed = CreateGeneralDocumentSchema.safeParse(payload);
+        if (!parsed.success) {
+            throw new DocumentUploadValidationError(
+                `Datos inválidos: ${parsed.error.issues[0]?.message ?? 'Revisa el archivo'}`
+            );
+        }
+
         const user = await getAuthUser(request);
         const supabase = await createClient();
-
-        const archivo = formData.get('archivo') as File;
-        const tipoDocumentoId = formData.get('tipo_documento_id') as string | null;
-        const clienteIdParam = formData.get('cliente_id') as string | null;
-
-        if (!archivo) throw new Error('El archivo es requerido');
-
-        // Si mandamos cliente_id (ej. contador), lo usamos. Si no, usamos el del usuario (ej. cliente)
-        const cliente_id = clienteIdParam || user.id;
-
-        // Convertir y subir a storage
-        const buffer = Buffer.from(await archivo.arrayBuffer());
-        const extension = archivo.name.split('.').pop();
-        const nombreUnico = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
-        const rutaStorage = `carpetas_generales/${cliente_id}/${nombreUnico}`;
-
-        const { ActividadesRepository } = await import('@/core/repositories/actividades.repository');
-        
-        const rutaGuardada = await ActividadesRepository.subirArchivoStorage(
-            'documentos',
-            rutaStorage,
-            buffer,
-            archivo.type
-        );
-
-        const { UserRepository } = await import('@/core/repositories/usuarios.repository');
         const org_id = await UserRepository.get_org_id_repository(user.id);
+        const { file, tipo_documento_id: tipoDocumentoId } = parsed.data;
+        validateUploadedDocument(file, `carpetas_generales/${user.id}`);
 
         let carpeta_id = null;
         const { data: carpetaData } = await supabase
             .from('carpeta')
             .select('id')
-            .eq('cliente_id', cliente_id)
+            .eq('cliente_id', user.id)
             .limit(1)
             .single();
 
@@ -49,7 +35,7 @@ export class CarpetasService {
             const { data: nuevaCarpeta, error: errCarpeta } = await supabase
                 .from('carpeta')
                 .insert({
-                    cliente_id: cliente_id,
+                    cliente_id: user.id,
                     despacho_id: org_id,
                     nombre: 'General'
                 })
@@ -62,19 +48,27 @@ export class CarpetasService {
         const { data, error } = await supabase
             .from('documento')
             .insert({
-                cliente_id: cliente_id,
+                cliente_id: user.id,
                 despacho_id: org_id,
                 subido_por_id: user.id,
                 tipo_documento_id: tipoDocumentoId ?? null,
-                nombre_archivo: archivo.name,
-                ruta_archivo: rutaGuardada,
+                nombre_archivo: file.name,
+                ruta_archivo: file.path,
                 carpeta_id: carpeta_id
                 // actividad_id va nulo
             })
             .select()
             .single();
 
-        if (error) throw new Error(error.message);
+        if (error) {
+            const { error: cleanupError } = await supabase.storage
+                .from('documentos')
+                .remove([file.path]);
+            if (cleanupError) {
+                throw new Error(`${error.message}; no se pudo limpiar el archivo subido: ${cleanupError.message}`);
+            }
+            throw new Error(error.message);
+        }
 
         return data;
     }

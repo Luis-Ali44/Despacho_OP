@@ -81,20 +81,23 @@ export class ActividadesRepository {
         return data;
     }
 
-    // subir archivo a supabase storage y retornar la ruta
-    public static async subirArchivoStorage(
-        bucket: string,
-        path: string,
-        file: Buffer,
-        contentType: string
-    ) {
+    public static async insertarDocumentos(payload: Array<{
+        actividad_id: string;
+        despacho_id: string;
+        cliente_id: string;
+        subido_por_id: string;
+        nombre_archivo: string;
+        ruta_archivo: string;
+        tipo_documento_id?: string;
+    }>) {
         const supabase = await createClient();
-        const { data, error } = await supabase.storage
-            .from(bucket)
-            .upload(path, file, { contentType, upsert: false });
+        const { data, error } = await supabase
+            .from('documento')
+            .insert(payload)
+            .select();
 
-        if (error) throw new Error(`Error al subir archivo: ${error.message}`);
-        return data.path;
+        if (error) throw new Error(error.message);
+        return data;
     }
 
     // obtener resultados del cliente (actividades con documentos y estatus)

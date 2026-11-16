@@ -11,6 +11,8 @@ import {
     LuX
 } from "react-icons/lu";
 import toast from "react-hot-toast";
+import { uploadDocuments } from "@/app/lib/document-upload";
+import { DOCUMENT_FILE_ACCEPT, validateDocumentFile } from "@/core/utils/document-upload";
 
 type Estatus = "Listo" | "En Proceso" | "Pendiente";
 
@@ -107,25 +109,26 @@ export default function ResultsPage() {
         if (!uploadActividadId || !uploadFile) return;
         setIsUploading(true);
         try {
-            const formData = new FormData();
-            formData.append('archivo', uploadFile);
+            const [file] = await uploadDocuments([uploadFile], {
+                purpose: 'actividad_insumo',
+                actividadId: uploadActividadId,
+            });
 
             const res = await fetch(`/api/actividades/${uploadActividadId}/insumos`, {
                 method: 'POST',
-                body: formData
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ file }),
             });
 
-            const json = await res.json();
-            if (json.success) {
-                toast.success('Documento subido correctamente');
-                handleCloseUploadModal();
-                // Opcional: Recargar historial para reflejar el documento
-                // window.location.reload(); 
-            } else {
-                toast.error(json.error || 'Error al subir documento');
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json?.success) {
+                toast.error(json?.error || 'Error al guardar el documento');
+                return;
             }
+            toast.success('Documento subido correctamente');
+            handleCloseUploadModal();
         } catch (error) {
-            toast.error('Error de conexión');
+            toast.error(error instanceof Error ? error.message : 'Error de conexión');
         } finally {
             setIsUploading(false);
         }
@@ -261,12 +264,22 @@ export default function ResultsPage() {
                                 <span className="text-sm font-medium text-slate-700">
                                     {uploadFile ? uploadFile.name : "Haz clic para seleccionar archivo"}
                                 </span>
+                                <span className="text-xs text-slate-400">
+                                    PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX · Máx. 25 MB
+                                </span>
                                 <input 
                                     type="file" 
+                                    accept={DOCUMENT_FILE_ACCEPT}
                                     className="absolute inset-0 opacity-0 cursor-pointer"
                                     onChange={(e) => {
                                         if (e.target.files && e.target.files.length > 0) {
-                                            setUploadFile(e.target.files[0]);
+                                            const file = e.target.files[0];
+                                            const validation = validateDocumentFile(file);
+                                            if (validation.valid) setUploadFile(file);
+                                            else {
+                                                setUploadFile(null);
+                                                toast.error(validation.error);
+                                            }
                                         }
                                     }}
                                 />

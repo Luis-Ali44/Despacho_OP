@@ -86,7 +86,7 @@ Admin crea un cliente o contador en su organización.
 Baja lógica — cambia estatus a inactivo. Sin body.
 
 ### `PUT /users/:id/asignar-contador`
-Asigna o reasigna el contador responsable de un cliente.
+Asigna o reasigna el contador responsable de un cliente y actualiza también el campo `contador_id` de todas las actividades de ese cliente, de forma transaccional. Solo puede ejecutarlo un administrador; el contador debe pertenecer al mismo despacho.
 ```json
 {
     "contador_id": "<uuid del contador>"
@@ -180,21 +180,41 @@ Contador cambia el estatus de una actividad.
 Valores válidos: `"en_proceso"` | `"bloqueada"` | `"completada"`
 
 ### `POST /actividades/:id/documentos`
-Cliente sube un documento a una actividad. Body tipo `form-data`:
-| Campo | Tipo | Requerido |
-|---|---|---|
-| archivo | File | ✅ |
-| tipo_documento_id | uuid | ❌ |
+Cliente registra un archivo ya subido a Storage. Recibe JSON:
+```json
+{
+    "file": {
+        "path": "actividades/<actividad_id>/<uuid>.pdf",
+        "name": "documento.pdf",
+        "size": 1024,
+        "type": "application/pdf"
+    },
+    "tipo_documento_id": null
+}
+```
 
 ### `POST /actividades/:id/entregables`
-Contador sube el entregable final y cierra la actividad como completada. Body tipo `form-data`:
-| Campo | Tipo | Requerido |
-|---|---|---|
-| archivo | File | ✅ |
+Contador registra uno o más archivos ya subidos a Storage. Recibe `{ "files": [...] }` con los datos de archivo indicados arriba; al registrarlos, la actividad se marca como completada.
 
 ---
 
 ## CARPETAS 🔒
 
 ### `POST /carpetas/archivos`
-> Pendiente de implementar.
+Registra un archivo ya subido a Storage. Recibe `{ "file": {...}, "tipo_documento_id": "<uuid>" }`; el tipo de documento es opcional.
+
+## SUBIDA DE ARCHIVOS 🔒
+
+### `POST /documentos/upload-url`
+Prepara URLs firmadas para subir directamente al bucket privado `documentos`, sin enviar el archivo a través de Vercel.
+
+```json
+{
+    "purpose": "carpeta_general",
+    "files": [{ "name": "documento.pdf", "size": 1024, "type": "application/pdf" }]
+}
+```
+
+Los propósitos de actividad son `actividad_insumo` y `actividad_entregable`; ambos requieren `actividad_id`. La respuesta contiene `data.uploads` con `path`, `token` y `contentType`. El cliente usa estos datos para cargar el archivo con `uploadToSignedUrl` y después envía el path junto con sus metadatos al endpoint de registro correspondiente.
+
+Formatos permitidos: PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX. El límite es 25 MiB por archivo. El bucket debe mantenerse privado y configurarse con el mismo límite y los MIME permitidos; las políticas de `storage.objects` deben autorizar la inserción en las rutas de carpeta/actividad para los usuarios correspondientes.

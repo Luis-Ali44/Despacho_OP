@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { ActividadesService } from '@/core/services/actividades.service';
+import {
+    DocumentUploadAuthorizationError,
+    DocumentUploadValidationError,
+} from '@/core/utils/document-upload';
 
 // cliente sube un documento a una actividad
 export async function POST(
@@ -8,12 +12,14 @@ export async function POST(
 ) {
     try {
         const { id } = await params;
-        const formData = await request.formData();
-
-        const data = await ActividadesService.subirDocumentoCliente(id, request, formData);
+        const payload = await request.json();
+        const data = await ActividadesService.subirDocumentoCliente(id, request, payload);
         return NextResponse.json({ success: true, data }, { status: 201 });
     } catch (error) {
         const message = error instanceof Error ? error.message : 'Error interno del servidor';
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        const status = error instanceof DocumentUploadValidationError
+            ? 400
+            : error instanceof DocumentUploadAuthorizationError ? 403 : 500;
+        return NextResponse.json({ success: false, error: message }, { status });
     }
 }

@@ -1,16 +1,22 @@
 import { NextResponse } from 'next/server';
 import { CarpetasService } from '@/core/services/carpetas.service';
-import { SubirArchivoGeneralSchema } from '@/core/schemas/catalogo_carpeta.schema';
+import {
+    DocumentUploadAuthorizationError,
+    DocumentUploadValidationError,
+} from '@/core/utils/document-upload';
 
 // post: cliente sube un archivo a la carpeta general sin vincular cotizacion ni actividad
 export async function POST(request: Request) {
     try {
-        const formData = await request.formData();
-        const data = await CarpetasService.subirArchivoGeneral(request, formData);
+        const payload = await request.json();
+        const data = await CarpetasService.subirArchivoGeneral(request, payload);
         return NextResponse.json({ success: true, data }, { status: 201 });
     } catch (error) {
         const message = error instanceof Error ? error.message : 'Error interno del servidor';
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        const status = error instanceof DocumentUploadValidationError
+            ? 400
+            : error instanceof DocumentUploadAuthorizationError ? 403 : 500;
+        return NextResponse.json({ success: false, error: message }, { status });
     }
 }
 

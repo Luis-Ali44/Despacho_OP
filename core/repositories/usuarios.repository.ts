@@ -167,50 +167,13 @@ export class UserRepository {
     // asignar contador a un cliente
     public static async asignarContador(clienteId: string, contadorId: string) {
         const supabase = await createClient();
-
-        const { data: cliente, error: clienteError } = await supabase
-            .from('usuario')
-            .select('id, nombre, apellido_paterno, despacho_id, contador_id')
-            .eq('id', clienteId)
-            .single();
-
-        if (clienteError?.code === 'PGRST116') throw new Error('Cliente no encontrado');
-        if (clienteError) throw new Error(clienteError.message);
-        if (!cliente.despacho_id) throw new Error('El cliente no tiene una organización asignada');
-
-        const { data: rolContador, error: rolError } = await supabase
-            .from('rol')
-            .select('id')
-            .eq('nombre', 'contador')
-            .single();
-
-        if (rolError || !rolContador) throw new Error('Rol contador no encontrado');
-
-        const { data: contador, error: contadorError } = await supabase
-            .from('usuario')
-            .select('id, nombre, apellido_paterno, despacho_id')
-            .eq('id', contadorId)
-            .eq('despacho_id', cliente.despacho_id)
-            .eq('rol_id', rolContador.id)
-            .single();
-
-        if (contadorError?.code === 'PGRST116') {
-            throw new Error('El contador no existe en la organización del cliente');
-        }
-        if (contadorError) throw new Error(contadorError.message);
-
-        const { data, error } = await supabase
-            .from('usuario')
-            .update({ contador_id: contadorId })
-            .eq('id', clienteId)
-            .eq('despacho_id', cliente.despacho_id)
-            .select()
-            .single();
-
-        if (error?.code === 'PGRST116') throw new Error('Cliente no encontrado');
+        const { error } = await supabase.rpc('fn_reasignar_contador_cliente', {
+            p_cliente_id: clienteId,
+            p_contador_id: contadorId,
+        });
         if (error) throw new Error(error.message);
 
-        return data;
+        return { cliente_id: clienteId, contador_id: contadorId };
     }
 
     // obtener el perfil completo del usuario autenticado

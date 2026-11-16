@@ -109,7 +109,11 @@ export class UsersService {
 
     // asignar contador a un cliente
     static async asignarContador(clienteId: string, dto: AsignarContadorDTO, request: Request) {
-        await getAuthUser(request);
+        const user = await getAuthUser(request);
+        const role = await UserRepository.getRoleName(user.id);
+        if (role !== 'admin') {
+            throw new Error('Solo un administrador puede reasignar el contador de un cliente');
+        }
         return await UserRepository.asignarContador(clienteId, dto.contador_id);
     }
 

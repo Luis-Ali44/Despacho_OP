@@ -10,6 +10,8 @@ import {
     LuLoader
 } from "react-icons/lu";
 import toast from "react-hot-toast";
+import { uploadDocuments } from "@/app/lib/document-upload";
+import { DOCUMENT_FILE_ACCEPT, validateDocumentFile } from "@/core/utils/document-upload";
 
 export default function UploadPage() {
     const [tiposTarea, setTiposTarea] = useState<any[]>([]);
@@ -113,30 +115,35 @@ export default function UploadPage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
+        const validation = validateDocumentFile(file);
+        if (!validation.valid) {
+            toast.error(validation.error);
+            event.target.value = '';
+            return;
+        }
+
         setUploadingCategoria(categoriaId);
         try {
-            const formData = new FormData();
-            formData.append('archivo', file);
-            
-            // Si la categoría no es 'general', se asocia al ID de categoría correspondiente
-            if (categoriaId !== 'general') {
-                formData.append('tipo_documento_id', categoriaId);
-            }
+            const [uploadedFile] = await uploadDocuments([file], { purpose: 'carpeta_general' });
 
             const res = await fetch('/api/carpetas/archivos', {
                 method: 'POST',
-                body: formData
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file: uploadedFile,
+                    tipo_documento_id: categoriaId !== 'general' ? categoriaId : undefined,
+                }),
             });
 
-            const json = await res.json();
-            if (json.success) {
-                toast.success('Archivo subido correctamente');
-                await loadData(true); // Recargar los archivos silenciosamente
-            } else {
-                toast.error(json.error || 'Error al subir el archivo');
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json?.success) {
+                toast.error(json?.error || 'Error al subir el archivo');
+                return;
             }
+            toast.success('Archivo subido correctamente');
+            await loadData(true);
         } catch (error) {
-            toast.error('Error de conexión al subir el archivo');
+            toast.error(error instanceof Error ? error.message : 'Error de conexión al subir el archivo');
         } finally {
             setUploadingCategoria(null);
             event.target.value = ''; // Permite seleccionar el mismo archivo de nuevo si se necesita
@@ -303,10 +310,11 @@ export default function UploadPage() {
                                             Añadir archivos a &ldquo;{carpeta.nombre}&rdquo;
                                         </p>
                                         <p className="text-xs text-slate-400">
-                                            PDF, ZIP, XML, imágenes · Máx. 20 MB c/u
+                                            PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX · Máx. 25 MB
                                         </p>
                                         <input 
                                             type="file" 
+                                            accept={DOCUMENT_FILE_ACCEPT}
                                             className="absolute inset-0 opacity-0 cursor-pointer" 
                                             aria-label={`Subir archivo a ${carpeta.nombre}`}
                                             onChange={(e) => handleFileUpload(e, carpeta.id)}

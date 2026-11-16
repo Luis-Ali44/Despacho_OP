@@ -14,6 +14,8 @@ import {
 } from "react-icons/lu";
 import { FileAttachment } from "@/app/components/ui/FileAttachment";
 import { Button } from "@/app/components/ui/Button";
+import { uploadDocuments } from "@/app/lib/document-upload";
+import { DOCUMENT_FILE_ACCEPT, validateDocumentFile } from "@/core/utils/document-upload";
 
 type ActividadConEstatus = {
     id: string;
@@ -90,17 +92,18 @@ function ClientDetailsContent() {
         if (!selectedActividadId || filesToUpload.length === 0) return;
         setIsUploading(true);
         try {
-            const formData = new FormData();
-            for (const file of filesToUpload) {
-                formData.append('archivo', file);
-            }
+            const uploadedFiles = await uploadDocuments(filesToUpload, {
+                purpose: 'actividad_entregable',
+                actividadId: selectedActividadId,
+            });
             
             const res = await fetch(`/api/actividades/${selectedActividadId}/entregables`, {
                 method: 'POST',
-                body: formData
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ files: uploadedFiles }),
             });
-            const json = await res.json();
-            if (json.success) {
+            const json = await res.json().catch(() => null);
+            if (res.ok && json?.success) {
                 alert("Entregables subidos exitosamente");
                 setFilesToUpload([]);
                 // Refrescar el listado para que la actividad completada desaparezca del select
@@ -110,11 +113,11 @@ function ClientDetailsContent() {
                     updateActividades(actJson.data);
                 }
             } else {
-                alert(`Error: ${json.error}`);
+                alert(`Error: ${json?.error || 'No se pudieron guardar los entregables'}`);
             }
         } catch (err) {
             console.error(err);
-            alert("Error al subir archivo");
+            alert(err instanceof Error ? err.message : "Error al subir archivo");
         } finally {
             setIsUploading(false);
         }
@@ -285,6 +288,9 @@ function ClientDetailsContent() {
                                         ? `${filesToUpload.length} archivo(s) seleccionado(s)` 
                                         : "Arrastra aquí los documentos entregables finales"}
                                 </span>
+                                <span className="text-xs text-slate-400">
+                                    PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX · Máx. 25 MB por archivo
+                                </span>
                                 {filesToUpload.length > 0 && (
                                     <div className="flex flex-col gap-2 mt-3 items-center w-full z-10" onClick={(e) => e.preventDefault()}>
                                         {filesToUpload.map((f, i) => (
@@ -308,10 +314,18 @@ function ClientDetailsContent() {
                                 <input 
                                     type="file" 
                                     multiple
+                                    accept={DOCUMENT_FILE_ACCEPT}
                                     className="absolute inset-0 opacity-0 cursor-pointer" 
                                     onChange={(e) => {
                                         if (e.target.files && e.target.files.length > 0) {
                                             const newFiles = Array.from(e.target.files);
+                                            const invalidFile = newFiles.find((file) => !validateDocumentFile(file).valid);
+                                            if (invalidFile) {
+                                                const validation = validateDocumentFile(invalidFile);
+                                                if (!validation.valid) alert(`${invalidFile.name}: ${validation.error}`);
+                                                e.target.value = '';
+                                                return;
+                                            }
                                             setFilesToUpload(prev => {
                                                 const existingNames = new Set(prev.map(f => f.name));
                                                 const uniqueNew = newFiles.filter(f => !existingNames.has(f.name));
