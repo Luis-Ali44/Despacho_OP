@@ -4,7 +4,7 @@
 
 Wicho se encarga del backend general de autenticación, usuarios, catálogos, cotizaciones, actividades, carpetas y documentos.
 
-La base de datos y el módulo completo de conversaciones y mensajes pertenecen exclusivamente a Pablo. El frontend general pertenece a Malaga.
+El frontend general pertenece a Malaga.
 
 ## Rama sugerida
 
@@ -16,7 +16,7 @@ La base de datos y el módulo completo de conversaciones y mensajes pertenecen e
 - Validar payloads con Zod antes de llamar al repository.
 - Usar `getAuthUser(request)` en rutas protegidas.
 - Mantener respuestas `{ success, data }` o `{ success, error }`.
-- No crear ni modificar tablas, migraciones, RLS, conversaciones o mensajes de Pablo.
+- No crear ni modificar tablas, migraciones o políticas RLS.
 
 ## Actividades
 
@@ -25,7 +25,7 @@ La base de datos y el módulo completo de conversaciones y mensajes pertenecen e
 - Corregir login para rechazar usuarios inactivos con `403`.
 - Implementar o completar perfil, consulta, baja lógica, reactivación y asignación de contador.
 - Restringir cambios de `rol_id`, `organizacion_id`, `contador_id` y `estatus_id` por rol y organización.
-- En `PUT /api/users/[id]/asignar-contador`, actualizar solo `usuarios.contador_id`; la migración/trigger de Pablo sincroniza `conversaciones.contador_id`.
+- En `PUT /api/users/[id]/asignar-contador`, actualizar `usuarios.contador_id`.
 
 ### 2) Catálogos
 
@@ -53,20 +53,19 @@ La base de datos y el módulo completo de conversaciones y mensajes pertenecen e
 - Probar acceso por organización y rol.
 - Probar precio cero, notas persistidas, usuario inactivo, transiciones de cotización y generación única de actividad.
 - Ejecutar `npm run build` y documentar errores restantes.
-- Verificar que la asignación de contador funcione junto con el trigger de base de datos de Pablo, sin editar conversaciones desde este backend.
+- Verificar que la asignación de contador funcione correctamente.
 
 ## Límites explícitos
 
 - No implementar frontend general: pertenece a Malaga.
 - No implementar base de datos, migraciones o RLS: pertenece a Pablo.
-- No implementar conversaciones ni mensajes: su frontend y backend pertenecen a Pablo.
 
 ## Criterios de entrega
 
 - Backend general compilando y con rutas documentadas.
 - Schemas, services y repositories alineados con el frontend de Malaga.
 - Reglas de autorización y errores verificadas.
-- Sin cambios en el módulo de conversaciones/mensajes ni en la base de datos de Pablo.
+- Sin cambios en la base de datos.
 
 ## Merge strategy
 

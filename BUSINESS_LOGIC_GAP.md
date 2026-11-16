@@ -2,7 +2,7 @@
 
 > Generado el 2026-09-18. Cruza el documento de reglas de negocio con el código fuente actual.
 >
-> **Aviso:** este análisis es una instantánea histórica y no está actualizado para el esquema singular descrito en [DATABASE.md](./DATABASE.md). Puede mencionar tablas, rutas o funciones que ya cambiaron o se retiraron. Consulta [API_STATUS.md](./API_STATUS.md) para el inventario actual de rutas.
+> **Aviso:** este análisis es una instantánea histórica y no está actualizado para el esquema singular descrito en [DATABASE.md](./DATABASE.md). Puede contener información desactualizada. Consulta [API_STATUS.md](./API_STATUS.md) para el inventario actual de rutas.
 
 ---
 
@@ -92,8 +92,6 @@
 | Inactivar contador: pausar (no cancelar) actividades | ❌ | No hay lógica que cambie estatus de actividades a `bloqueada` al inactivar un contador |
 | Inactivar contador: alerta de "clientes huérfanos" | ❌ | No existe endpoint que devuelva los clientes afectados antes o después de inactivar. Falta al menos un campo en la respuesta del DELETE |
 | Asignar/cambiar contador: cambio instantáneo | ✅ | `PUT /users/:id/asignar-contador` (service listo) actualiza `contador_id` en la tabla directamente |
-| Nuevo contador hereda archivos, progreso y chats previos | ✅ | Al cambiar `contador_id`, todas las FK de actividades, documentos y conversaciones apuntan al cliente — el nuevo contador los ve automáticamente por RLS |
-| Contador anterior pierde acceso inmediatamente | ✅ | Al cambiar `contador_id`, RLS deja de darle acceso al anterior contador. No requiere código extra |
 | Reactivar usuario: recupera acceso | ❌ | No existe `PUT /users/:id/reactivar` o equivalente. La baja lógica es irreversible en la API actual |
 | Contador reactivado regresa con cartera en cero | ❌ | No hay lógica que limpie `contador_id` de los clientes al reactivar un contador |
 
@@ -138,7 +136,6 @@
 | Cliente rechaza: admin puede modificar precio y reenviar | ⚠️ | El precio se puede modificar, pero el `fijarPrecio` no cambia el estatus a `pendiente` de nuevo. Si está rechazada, el admin debe poder reabrir la negociación cambiando el estatus explícitamente |
 | El contador nunca ve la negociación | ✅ | `getInsumos` no devuelve precio ni historial de cotización. RLS protege la tabla de cotizaciones |
 | Caducidad de cotizaciones | ❌ | No existe lógica de expiración. No hay campo `fecha_expiracion` en el schema ni job que marque cotizaciones como `caducada` |
-| Chat admin ↔ cliente (exclusivo, sin contadores) | ❌ | No existe ningún endpoint de conversaciones. Ver Bloque 5 |
 | Cliente ve historial de sus cotizaciones | ❌ | No existe `GET /cotizaciones/mis-cotizaciones` o similar para el cliente |
 | `notas_cliente` se guarda en la cotización | 🐛 | `CreateCotizacionSchema` acepta `notas_cliente`, pero `CotizacionesRepository.create()` **no lo incluye en el INSERT**. El campo se pierde |
 
@@ -175,7 +172,6 @@
 | Actividad llega al contador como "Pendiente" | ✅ | El trigger crea la actividad con estatus `pendiente` |
 | Primera interacción del contador → "En Proceso" automáticamente | ❌ | `GET /actividades/:id/insumos` no cambia el estatus automáticamente al consultar. Habría que agregar esta lógica en el service de `getInsumos` |
 | Cliente ve estatus actualizado | ⚠️ | `GET /actividades/resultados` devuelve el estatus, pero falta `route.ts` |
-| Chat operativo contador ↔ cliente (sin admin) | ❌ | No existe ningún endpoint de conversaciones o mensajes |
 | Carpeta general: contador solo lectura | ❌ | No hay restricción en la API que le impida al contador hacer POST en `carpetas/archivos`. RLS de Supabase puede cubrirlo, pero el endpoint no hace validación de rol explícita |
 | Contador sube entregable final → actividad "Completada" | ✅ | `ActividadesService.subirEntregable()` marca la actividad como `completada` y sube el archivo. Falta `route.ts` |
 | Cliente descarga el entregable | ⚠️ | `getResultados` devuelve la `ruta_archivo`, pero no hay endpoint que genere una URL firmada de Supabase Storage para la descarga segura |
@@ -192,17 +188,8 @@
 | `POST /actividades/:id/entregables` | ❌ Falta `route.ts` (service listo) |
 | `GET /actividades/mis-actividades` | ❌ No existe (contador necesita ver sus actividades) |
 | `GET /documentos/:id/url-firmada` | ❌ No existe (descarga segura desde Storage) |
-| `GET /conversaciones` | ❌ No existe |
-| `POST /conversaciones` | ❌ No existe |
-| `GET /conversaciones/:id/mensajes` | ❌ No existe |
-| `POST /conversaciones/:id/mensajes` | ❌ No existe |
 
 ### Gaps detectados
-
-> ❌ **No existe el sistema de conversaciones/mensajes.** Es el gap más grande. Implica crear:
-> - `ConversacionesRepository` + `ConversacionesService` + routes para crear conversación y enviar/recibir mensajes
-> - Lógica de tipo `contador_cliente` vs `cliente_admin` según los participantes
-> - Restricción: al cambiar de contador en `asignar-contador`, el nuevo `contador_id` debe poder ver el historial del chat previo
 
 > ❌ **`ActividadesSchema` no incluye `completada` como estatus válido.**  
 > `ActualizarEstatusSchema` permite `en_proceso` y `bloqueada`, pero no `completada`. Esto es correcto porque `completada` lo asigna el service internamente al subir el entregable. Sin embargo, hay que asegurarse de que el contador no pueda marcar manualmente como `completada` sin subir el archivo.
@@ -216,10 +203,6 @@
 | Regla | Estado | Detalle |
 |---|---|---|
 | Contador corrige entregable equivocado | ⚠️ | `subirArchivoStorage` usa `upsert: false` — si el archivo ya existe en la misma ruta, falla. Hay que cambiar a `upsert: true` o generar siempre nombre único (actualmente ya genera nombre único con `Date.now()`, pero la actividad queda como `completada` con el documento anterior) |
-| Al corregir entregable, avisar al cliente | ❌ | Hay notificaciones para la primera entrega final, pero no existe un flujo de corrección/reemplazo que genere un aviso específico |
-| Cambio de contador en medio de chat → chat se hereda | ✅ | Por diseño de la DB: las conversaciones apuntan al `cliente_id`, y la FK de `contador_id` en `conversaciones` apunta al nuevo. Al cambiar `contador_id` en `usuarios`, el historial queda accesible. Sin embargo, falta actualizar `conversaciones.contador_id` cuando se hace `asignar-contador` — actualmente no lo hace |
-| Contador anterior pierde acceso al chat inmediatamente | ⚠️ | RLS debería cubrir esto, pero `conversaciones.contador_id` no se actualiza automáticamente al reasignar. Hay que agregar esa actualización en `UserRepository.asignarContador` |
-
 ---
 
 ## Tabla de conectabilidad (¿ya se puede conectar al frontend?)
@@ -235,7 +218,7 @@
 | `GET /users/contadores` | ✅ Sí | |
 | `GET /users/:id` | ⚠️ Casi | Solo falta agregar `route.ts` |
 | `DELETE /users/:id` | ⚠️ Casi | Falta `route.ts` + cascade de actividades/cotizaciones |
-| `PUT /users/:id/asignar-contador` | ⚠️ Casi | Falta `route.ts` + actualizar `conversaciones.contador_id` |
+| `PUT /users/:id/asignar-contador` | ⚠️ Casi | Falta `route.ts` |
 | `GET /catalogos/:tipo` | ⚠️ Casi | Solo falta `route.ts` + query param `?soloActivos` |
 | `POST /catalogos/:tipo` | ⚠️ Casi | Falta `route.ts` + validación de duplicados |
 | `PATCH /catalogos/:tipo/:id` | ⚠️ Casi | Solo falta `route.ts` |
@@ -263,10 +246,6 @@ Ordenados por prioridad de flujo:
 | 🔴 Alta | `GET /actividades/mis-actividades` | Contador | Sin esto el contador no ve su bandeja de trabajo |
 | 🔴 Alta | `PUT /users/:id/reactivar` | Admin | Reactivación de usuarios deshabilitados |
 | 🟡 Media | `GET /documentos/:id/url-firmada` | Cliente/Contador | Descarga segura desde Supabase Storage |
-| 🟡 Media | `POST /conversaciones` | Admin/Cliente/Contador | Crear hilo de comunicación |
-| 🟡 Media | `GET /conversaciones` | Admin/Cliente/Contador | Listar conversaciones del usuario autenticado |
-| 🟡 Media | `GET /conversaciones/:id/mensajes` | Participantes | Leer mensajes del hilo |
-| 🟡 Media | `POST /conversaciones/:id/mensajes` | Participantes | Enviar mensaje |
 | 🟡 Media | `PUT /cotizaciones/:id/reabrir` | Admin | Reactivar cotización rechazada para re-negociar |
 | 🟢 Baja | `GET /users/:id/clientes-huerfanos` | Admin | Antes de inactivar un contador, ver clientes afectados |
 
@@ -281,21 +260,3 @@ Ordenados por prioridad de flujo:
 | 🐛 Precio 0 rechazado por Zod | `core/schemas/cotizacion.schema.ts` | 15 | `.positive()` → `.nonnegative()` |
 | 🐛 `fijarPrecio` no valida estado previo | `core/repositories/cotizaciones.repository.ts` | 58 | Verificar que `estatus` sea `pendiente` o `rechazada` |
 | 🐛 `carpetas.service.ts` usa mock UUID | `core/services/carpetas.service.ts` | 5 | Reemplazar con `getAuthUser(request)` |
-| 🐛 `asignar-contador` no actualiza conversaciones | `core/repositories/usuarios.repository.ts` | 166 | Actualizar `conversaciones.contador_id` en el mismo método |
-
----
-
-## Actualización — cobertura de notificaciones en cotizaciones y asignaciones
-
-La siguiente cobertura corresponde a la implementación actual; las tablas anteriores de este análisis son una fotografía histórica y pueden describir otros gaps ya resueltos.
-
-| Evento | Destinatarios | Condición |
-|---|---|---|
-| Cliente envía una cotización | Admins/owners de su organización, excepto el actor | Solo después de crear la cotización |
-| Admin fija o actualiza el precio | Cliente y admins/owners de la organización, excepto el actor | Solo después de guardar el precio |
-| Cliente acepta o rechaza | Admins/owners de la organización, excepto el actor | Solo desde una cotización pendiente con precio |
-| Admin rechaza | Cliente y admins/owners de la organización, excepto el actor | Solo desde una cotización pendiente |
-| Cliente acepta una cotización | Contador asignado al cliente y contadores asignados a actividades | Cada contador recibe un solo aviso; para el asignado al cliente se envía un aviso aunque no tenga actividades en la cotización |
-| Se asigna o reasigna un contador | Nuevo contador y cliente | No se envía un aviso repetido si ya era el mismo contador |
-
-Las notificaciones se insertan en `notificaciones`, que alimenta la campana y el toast Realtime del encabezado. En las transiciones de cotización no se inserta una notificación para quien ejecuta la acción, evitando duplicar el toast de confirmación de la interfaz. Los eventos de cotización también disparan correos transaccionales por Brevo a esos mismos destinatarios; configure `BREVO_API`, `BREVO_SENDER_EMAIL` (remitente verificado) y opcionalmente `BREVO_SENDER_NAME` y `NEXT_PUBLIC_SITE_URL`. La función `obtener_contactos_notificaciones` del script `supabase/notificaciones-email-contactos.sql` debe instalarse en Supabase para resolver los contactos dentro de la organización sin exponerlos a otros tenants. Los errores de correo se registran en el servidor y no revierten la acción de negocio ni las notificaciones in-app.

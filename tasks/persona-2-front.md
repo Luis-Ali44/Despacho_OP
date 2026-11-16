@@ -4,7 +4,7 @@
 
 Malaga se encarga del frontend general: autenticación visual, layouts, dashboards, usuarios, catálogos, cotizaciones, actividades, carpetas y consumo de la API.
 
-El backend general pertenece a Wicho. Conversaciones y mensajes, incluyendo su frontend y backend, pertenecen exclusivamente a Pablo.
+El backend general pertenece a Wicho.
 
 ## Rama sugerida
 
@@ -33,7 +33,6 @@ El backend general pertenece a Wicho. Conversaciones y mensajes, incluyendo su f
 - Conectar carga documental, presupuestos y resultados del cliente.
 - Conectar clientes y actividades del contador.
 - Implementar estados loading, error, empty y success.
-- El chat se consume mediante los contratos de Pablo y no se modifica desde esta rama.
 
 ### 4) Cotizaciones y actividades
 
@@ -58,15 +57,13 @@ El backend general pertenece a Wicho. Conversaciones y mensajes, incluyendo su f
 
 - Mantener tipos locales para `UserProfile`, `Cotizacion`, `Actividad` y `ArchivoSubido`.
 - Respetar `{ success, data }` y `{ success, error }`.
-- Usar los nombres de campo del backend: `fecha_creacion` para entidades y `fecha_envio` para mensajes.
-- No crear rutas, schemas, services o repositories de conversaciones y mensajes.
+- Usar los nombres de campo del backend: `fecha_creacion` para entidades.
 
 ## Criterios de entrega
 
 - Frontend general conectado a los contratos del backend de Wicho.
 - Login, guardas, header, sidebar y dashboards sin datos hardcodeados críticos.
 - Estados de carga y error implementados.
-- El módulo de conversaciones se integra consumiendo la API de Pablo sin duplicar lógica.
 
 ## Merge strategy
 

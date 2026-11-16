@@ -12,8 +12,6 @@ Este documento describe las rutas que existen actualmente en `app/api`. La prese
 - **Documentos y carpetas:** `/documentos/:id/url-firmada`, `/carpetas/archivos` y `/carpetas/admin`.
 - **Administración:** `/admin/actividades`, `/admin/metrics`, `/superadmin/organizaciones` y `/superadmin/organizaciones/:id`.
 
-No existen rutas de notificaciones ni de conversaciones/chat; esas funciones fueron retiradas.
-
 ## Conexión con el esquema actual
 
 Los repositorios y servicios deben usar las tablas singulares definidas en [DATABASE.md](./DATABASE.md), entre ellas `usuario`, `rol`, `despacho`, `cotizacion`, `actividad`, `carpeta` y `documento`. Las cotizaciones usan `servicio_categoria_id`; los documentos, `tipo_documento_id` y `fecha_creacion`.
