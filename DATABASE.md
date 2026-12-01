@@ -46,5 +46,5 @@ documento ── carpeta / actividad / tipo_documento / despacho
 
 - Una cotización corresponde a un servicio-categoría y usa `servicio_categoria_id`.
 - Los documentos usan `tipo_documento_id`, `fecha_creacion` y `ruta_archivo`.
-- Al reasignar un cliente, [`fn_reasignar_contador_cliente`](./supabase/migrations/20261201103300_reasignar_contador_cliente.sql) actualiza en una sola transacción `usuario.contador_id` y `actividad.contador_id` de todas sus actividades. La migración debe aplicarse en Supabase y requiere las políticas RLS compartidas.
+- Al reasignar un cliente, [`fn_reasignar_contador_cliente`] actualiza en una sola transacción `usuario.contador_id` y `actividad.contador_id` de todas sus actividades. La migración debe aplicarse en Supabase y requiere las políticas RLS compartidas.
 - La creación automática de perfiles `usuario` al registrarse y de `actividad` al aceptar una cotización depende de las funciones y triggers instalados en Supabase.

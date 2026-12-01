@@ -217,4 +217,4 @@ Prepara URLs firmadas para subir directamente al bucket privado `documentos`, si
 
 Los propósitos de actividad son `actividad_insumo` y `actividad_entregable`; ambos requieren `actividad_id`. La respuesta contiene `data.uploads` con `path`, `token` y `contentType`. El cliente usa estos datos para cargar el archivo con `uploadToSignedUrl` y después envía el path junto con sus metadatos al endpoint de registro correspondiente.
 
-Formatos permitidos: PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX. El límite es 25 MiB por archivo. El bucket debe mantenerse privado y configurarse con el mismo límite y los MIME permitidos; las políticas de `storage.objects` deben autorizar la inserción en las rutas de carpeta/actividad para los usuarios correspondientes.
+Formatos permitidos: PDF, XML, JPG/JPEG, PNG, XLS, CSV y DOCX. El límite es 20 MiB por archivo. El bucket debe mantenerse privado y configurarse con el mismo límite y los MIME permitidos; las políticas de `storage.objects` deben autorizar la inserción en las rutas de carpeta/actividad para los usuarios correspondientes.
