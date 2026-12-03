@@ -27,6 +27,173 @@ La aplicación cuenta con espacios de trabajo para administradores, contadores y
 - Carga y consulta de documentos asociados a clientes y actividades.
 - Panel de métricas y supervisión de organizaciones.
 
+## Base de datos
+
+El esquema de PostgreSQL en Supabase contiene las siguientes tablas y atributos. `PK` indica clave primaria y `FK` clave foránea.
+
+| Tabla | Atributos |
+| :--- | :--- |
+| `rol` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `estatus_usuario` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `estatus_cotizacion` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `estatus_actividad` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `regimen_fiscal` | `id` (UUID, PK), `nombre` (varchar(255)), `activo` (boolean) |
+| `especialidad_contador` | `id` (UUID, PK), `nombre` (varchar(255)), `activo` (boolean) |
+| `categoria_servicio` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `servicio` | `id` (UUID, PK), `nombre` (varchar(255)), `activo` (boolean) |
+| `servicio_categoria` | `id` (UUID, PK), `categoria_servicio_id` (UUID, FK → `categoria_servicio.id`), `servicio_id` (UUID, FK → `servicio.id`) |
+| `tipo_documento` | `id` (UUID, PK), `nombre` (varchar(255)), `activo` (boolean) |
+| `despacho` | `id` (UUID, PK), `nombre` (varchar(255)) |
+| `usuario` | `id` (UUID, PK, FK → `auth.users.id`), `nombre` (varchar(255)), `apellido_paterno` (varchar(255)), `apellido_materno` (varchar(255)), `email` (varchar(255)), `rfc` (varchar(25)), `estatus_id` (UUID, FK → `estatus_usuario.id`), `regimen_fiscal_id` (UUID, FK → `regimen_fiscal.id`), `rol_id` (UUID, FK → `rol.id`), `contador_id` (UUID, FK → `usuario.id`), `despacho_id` (UUID, FK → `despacho.id`), `fecha_creacion` (timestamp) |
+| `cotizacion` | `id` (UUID, PK), `despacho_id` (UUID, FK → `despacho.id`), `titulo` (varchar(255)), `descripcion` (text), `precio` (numeric(10,2)), `cliente_id` (UUID, FK → `usuario.id`), `estatus_id` (UUID, FK → `estatus_cotizacion.id`), `servicio_categoria_id` (UUID, FK → `servicio_categoria.id`), `fecha_creacion` (timestamp) |
+| `actividad` | `id` (UUID, PK), `despacho_id` (UUID, FK → `despacho.id`), `cotizacion_id` (UUID, FK → `cotizacion.id`), `cliente_id` (UUID, FK → `usuario.id`), `contador_id` (UUID, FK → `usuario.id`), `titulo` (varchar(255)), `descripcion` (text), `precio` (numeric(10,2)), `estatus_id` (UUID, FK → `estatus_actividad.id`), `fecha_creacion` (timestamp) |
+| `carpeta` | `id` (UUID, PK), `despacho_id` (UUID, FK → `despacho.id`), `cliente_id` (UUID, FK → `usuario.id`), `nombre` (varchar(255)), `fecha_creacion` (timestamp) |
+| `documento` | `id` (UUID, PK), `despacho_id` (UUID, FK → `despacho.id`), `cliente_id` (UUID, FK → `usuario.id`), `subido_por_id` (UUID, FK → `usuario.id`), `carpeta_id` (UUID, FK → `carpeta.id`), `actividad_id` (UUID, FK → `actividad.id`), `tipo_documento_id` (UUID, FK → `tipo_documento.id`), `nombre_archivo` (varchar(255)), `ruta_archivo` (text), `fecha_creacion` (timestamp) |
+
+### Diagrama entidad-relación
+
+El diagrama muestra las tablas, sus atributos, claves y relaciones. `AUTH_USERS` representa `auth.users`, la tabla de autenticación de Supabase referenciada por `usuario.id`.
+
+```mermaid
+erDiagram
+    AUTH_USERS {
+        uuid id PK
+    }
+    ROL {
+        uuid id PK
+        varchar nombre
+    }
+    ESTATUS_USUARIO {
+        uuid id PK
+        varchar nombre
+    }
+    ESTATUS_COTIZACION {
+        uuid id PK
+        varchar nombre
+    }
+    ESTATUS_ACTIVIDAD {
+        uuid id PK
+        varchar nombre
+    }
+    REGIMEN_FISCAL {
+        uuid id PK
+        varchar nombre
+        boolean activo
+    }
+    ESPECIALIDAD_CONTADOR {
+        uuid id PK
+        varchar nombre
+        boolean activo
+    }
+    CATEGORIA_SERVICIO {
+        uuid id PK
+        varchar nombre
+    }
+    SERVICIO {
+        uuid id PK
+        varchar nombre
+        boolean activo
+    }
+    SERVICIO_CATEGORIA {
+        uuid id PK
+        uuid categoria_servicio_id FK
+        uuid servicio_id FK
+    }
+    TIPO_DOCUMENTO {
+        uuid id PK
+        varchar nombre
+        boolean activo
+    }
+    DESPACHO {
+        uuid id PK
+        varchar nombre
+    }
+    USUARIO {
+        uuid id PK
+        varchar nombre
+        varchar apellido_paterno
+        varchar apellido_materno
+        varchar email
+        varchar rfc
+        uuid estatus_id FK
+        uuid regimen_fiscal_id FK
+        uuid rol_id FK
+        uuid contador_id FK
+        uuid despacho_id FK
+        timestamp fecha_creacion
+    }
+    COTIZACION {
+        uuid id PK
+        uuid despacho_id FK
+        varchar titulo
+        text descripcion
+        numeric precio
+        uuid cliente_id FK
+        uuid estatus_id FK
+        uuid servicio_categoria_id FK
+        timestamp fecha_creacion
+    }
+    ACTIVIDAD {
+        uuid id PK
+        uuid despacho_id FK
+        uuid cotizacion_id FK
+        uuid cliente_id FK
+        uuid contador_id FK
+        varchar titulo
+        text descripcion
+        numeric precio
+        uuid estatus_id FK
+        timestamp fecha_creacion
+    }
+    CARPETA {
+        uuid id PK
+        uuid despacho_id FK
+        uuid cliente_id FK
+        varchar nombre
+        timestamp fecha_creacion
+    }
+    DOCUMENTO {
+        uuid id PK
+        uuid despacho_id FK
+        uuid cliente_id FK
+        uuid subido_por_id FK
+        uuid carpeta_id FK
+        uuid actividad_id FK
+        uuid tipo_documento_id FK
+        varchar nombre_archivo
+        text ruta_archivo
+        timestamp fecha_creacion
+    }
+
+    AUTH_USERS ||--o| USUARIO : "1:1 perfil"
+    ROL ||--o{ USUARIO : "1:N asigna"
+    ESTATUS_USUARIO o|--o{ USUARIO : "1:N estado"
+    REGIMEN_FISCAL o|--o{ USUARIO : "1:N regimen"
+    DESPACHO o|--o{ USUARIO : "1:N pertenece"
+    USUARIO o|--o{ USUARIO : "1:N contador-clientes"
+    CATEGORIA_SERVICIO o|--o{ SERVICIO_CATEGORIA : "1:N categoria"
+    SERVICIO o|--o{ SERVICIO_CATEGORIA : "1:N servicio"
+    DESPACHO ||--o{ COTIZACION : "1:N recibe"
+    USUARIO ||--o{ COTIZACION : "1:N solicita"
+    ESTATUS_COTIZACION o|--o{ COTIZACION : "1:N estado"
+    SERVICIO_CATEGORIA o|--o{ COTIZACION : "1:N cotizada"
+    DESPACHO ||--o{ ACTIVIDAD : "1:N organiza"
+    COTIZACION ||--o{ ACTIVIDAD : "1:N origina"
+    USUARIO ||--o{ ACTIVIDAD : "1:N cliente"
+    USUARIO ||--o{ ACTIVIDAD : "1:N contador"
+    ESTATUS_ACTIVIDAD o|--o{ ACTIVIDAD : "1:N estado"
+    DESPACHO ||--o{ CARPETA : "1:N contiene"
+    USUARIO ||--o{ CARPETA : "1:N pertenece"
+    DESPACHO ||--o{ DOCUMENTO : "1:N almacena"
+    USUARIO ||--o{ DOCUMENTO : "1:N cliente"
+    USUARIO ||--o{ DOCUMENTO : "1:N subido-por"
+    CARPETA o|--o{ DOCUMENTO : "1:N organiza"
+    ACTIVIDAD o|--o{ DOCUMENTO : "1:N adjunta"
+    TIPO_DOCUMENTO o|--o{ DOCUMENTO : "1:N clasifica"
+```
+
+En las relaciones, `||` significa uno obligatorio, `o|` cero o uno y `o{` cero o muchos. La relación **M:N** entre `SERVICIO` y `CATEGORIA_SERVICIO` se implementa mediante `SERVICIO_CATEGORIA`, que forma dos relaciones `1:N`. La relación entre `COTIZACION` y `ACTIVIDAD` se muestra como `1:N` porque `actividad.cotizacion_id` no tiene una restricción `UNIQUE` en la base de datos.
+
 ## Tecnologías
 
 | Componente | Tecnología | Versión |
